@@ -1,2 +1,2 @@
-export type { Clock } from './clock.js';
 export type { EngineModule } from './module.js';
+export type { RequestTick } from './requestTick.js';
