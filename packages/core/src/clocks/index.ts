@@ -1,3 +1,3 @@
-export { FixedClock } from './fixedClock.js';
+export { fixedClockBuilder } from './fixedClock.js';
 
-export type { Clock, ClockView } from './_types/index.js';
+export type { Clock, ClockBuilder, ClockView } from './_types/clock.js';

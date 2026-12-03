@@ -7,8 +7,6 @@ export interface ClockView {
   readonly deltaTimeMs: number;
   /** The delta time of the clock in seconds */
   readonly deltaTime: number;
-  /** The timestamp of the last tick in milliseconds */
-  readonly timestamp: number;
   /** The elapsed time of the clock in milliseconds */
   readonly elapsedTime: number;
 }
@@ -22,3 +20,5 @@ export interface Clock extends ClockView {
   tick(): void;
   start(): void;
 }
+
+export type ClockBuilder = () => Clock;

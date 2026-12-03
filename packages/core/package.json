@@ -11,6 +11,7 @@
   "exports": {
     ".": {
       "@abyssal-rebirth/source": "./src/index.ts",
+      "testing": "./src/testing/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
@@ -27,5 +28,12 @@
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@abyssal-rebirth/shared": "^0.0.0"
+  },
+  "devDependencies": {
+    "@cult-frog/types": "^1.0.1",
+    "@abyssal-rebirth/shared": "workspace:*"
   }
 }
