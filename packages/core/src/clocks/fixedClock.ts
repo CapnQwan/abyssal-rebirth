@@ -1,5 +1,16 @@
 import type { Clock, ClockBuilder } from './_types/clock.js';
 
+/**
+ * A fixed clock that derives its delta time from a fixed refresh rate.
+ *
+ * Each tick the clock will increment the elapsed time by the delta time in milliseconds.
+ *
+ * This clock promises it's drift will not be more than a millisecond every hour.
+ * This claim is just derived from something that sounds about right and might need further refinement.
+ *
+ * It also promises that the deltas will not drift by the same realtive value (1 / 3_600_000) which
+ * may need further refinement too.
+ */
 class FixedClock implements Clock {
   /** The delta time of the clock in milliseconds */
   private _deltaTimeMs: number;
@@ -17,25 +28,39 @@ class FixedClock implements Clock {
     this._deltaTime = this._deltaTimeMs / 1000;
   }
 
-  public start(): void {
+  /**
+   * Resets the clock
+   *
+   * For the fixed clock this simply sets the elapsed time to 0
+   */
+  public reset(): void {
     this._elapsedTime = 0;
   }
 
+  /**
+   * Ticks the clock one step
+   *
+   * For the fixed clock this simplily just increments the elapsed time by the delta time in milliseconds
+   */
   public tick(): void {
     this._elapsedTime += this._deltaTimeMs;
   }
 
   /**
-   * The delta time of the clock in milliseconds.
-   * This is the fixed delta time of the clock in milliseconds.
+   * The constant delta time of the clock in milliseconds.
+   *
+   * A constant value that is derived from the refresh rate.
+   * 1000 / refreshRate
    */
   public get deltaTimeMs(): number {
     return this._deltaTimeMs;
   }
 
   /**
-   * The delta time of the clock in seconds.
-   * This is the fixed delta time of the clock in seconds.
+   * The constant delta time of the clock in seconds.
+   *
+   * A constant value that is derived from the delta time in milliseconds.
+   * (1000 / refreshRate) / 1000
    */
   public get deltaTime(): number {
     return this._deltaTime;
@@ -50,6 +75,15 @@ class FixedClock implements Clock {
   }
 }
 
+/**
+ * A factory function that creates a new fixed clock with the given refresh rate.
+ *
+ * This is the public interface for creating a fixed clock. helping to enforce the
+ * idea the at the engine should be the only owner of the clock.
+ *
+ * @param refreshRate - The refresh rate of the clock in hertz, must be a positive integer
+ * @returns A new fixed clock builder function
+ */
 export function fixedClockBuilder(refreshRate: number): ClockBuilder {
   return () => new FixedClock(refreshRate);
 }

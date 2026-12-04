@@ -34,6 +34,8 @@
   },
   "devDependencies": {
     "@cult-frog/types": "^1.0.1",
+    "@cult-frog/math": "^0.1.0",
+    "@cult-frog/random": "^0.1.0",
     "@abyssal-rebirth/shared": "workspace:*"
   }
 }

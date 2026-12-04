@@ -35,6 +35,12 @@ importers:
       '@abyssal-rebirth/shared':
         specifier: workspace:*
         version: link:../shared
+      '@cult-frog/math':
+        specifier: ^0.1.0
+        version: 0.1.0
+      '@cult-frog/random':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@cult-frog/types':
         specifier: ^1.0.1
         version: 1.0.1
@@ -99,6 +105,14 @@ packages:
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
+
+  '@cult-frog/math@0.1.0':
+    resolution: {integrity: sha512-t+GDFNUGYzvcyMIEcLE5zAxiAEqddYEpdRXhhHhAVSG74pf42kUIYe0UJqdCZeAx6JwDKxM48EMVUzC10vuCAQ==}
+    engines: {node: '>=20.19'}
+
+  '@cult-frog/random@0.1.0':
+    resolution: {integrity: sha512-Cis139HmsR0hiVJk025Ax5E3gnDSPc8S6sLj7TD1VdWzUi1cbBARRMfGH+0Z6sC87SmlhlJl2gPaTil9kANuWQ==}
+    engines: {node: '>=20.19'}
 
   '@cult-frog/tooling@0.1.1':
     resolution: {integrity: sha512-x7leGytEe29awlq66/7dt4sDyxXIiqbPrHIv7OxdPDzPfe3LJlptJL4VE+vtwmqiRBAffDT9KeH/xyJKN/eeHA==}
@@ -687,6 +701,12 @@ snapshots:
 
   '@biomejs/cli-win32-x64@2.5.13':
     optional: true
+
+  '@cult-frog/math@0.1.0':
+    dependencies:
+      '@cult-frog/types': 1.0.1
+
+  '@cult-frog/random@0.1.0': {}
 
   '@cult-frog/tooling@0.1.1(vitest@5.0.0(@types/node@24.19.4)(vite@8.3.0(@types/node@24.19.4)(yaml@2.9.1)))':
     dependencies:

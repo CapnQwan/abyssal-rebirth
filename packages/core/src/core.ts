@@ -57,6 +57,10 @@ export class EngineCore {
    * Starts the engine.
    * Returning silently if the engine is already running.
    *
+   * @note Currently the engine calls reset on the clock when the engine is started.
+   * dunno if this is the best idea or not. But for now it's fine and can be addressed later.
+   * if required.
+   *
    * @throws {Error} If the engine has been disposed of.
    */
   public start(): void {
@@ -65,7 +69,7 @@ export class EngineCore {
     if (this._status === EngineStatus.Running) return;
     this._status = EngineStatus.Running;
     this._tickVersion++;
-    this._clock.start();
+    this._clock.reset();
     this._scheduleTick(this._tickVersion);
   }
 
