@@ -12,10 +12,10 @@ Then several of the core classes for the engines laying out the initial loop cyc
 an injected TickRequest for platform specific tick handling think rAF for web. It also allows the engine to
 be started, halted and dispossed where dispossed frees all of the resources and clears any of the listeners
 from this state the engine is not recoverable and any handlers holding the engine should also dispose of it.
-It also introduces the ability to register modules although this is very rough for the mean time just intended
+It also introduces the ability to register modules although this is very rough for the meantime just intended
 for testing purposes to test the Cores main tick loop works as intended
 
-- Scheduler class was added this is just a very rough shell for the mean time. With the intent of being a DAG graph
+- Scheduler class was added this is just a very rough shell for the meantime. With the intent of being a DAG graph
 later. But we'll touch on this later when we get there
 
 - An initial 

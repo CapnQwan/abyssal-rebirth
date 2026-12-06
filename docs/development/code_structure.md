@@ -1,4 +1,4 @@
-@todo - properly write and structure this, just dumping some bits and pieces for the mean time
+@todo - properly write and structure this, just dumping some bits and pieces for the meantime
 
 ## Code Structure
 

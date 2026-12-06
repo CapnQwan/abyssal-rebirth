@@ -1,4 +1,4 @@
-export { fixedClockBuilder } from './clocks/index.js';
+export { fixedClockFactory } from './clocks/index.js';
 export { EngineCore } from './core.js';
 export { EnginePhase } from './phases.js';
 export { EngineStatus } from './status.js';

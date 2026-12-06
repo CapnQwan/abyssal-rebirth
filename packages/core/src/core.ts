@@ -2,7 +2,7 @@ import { ModuleGraph } from './moduleGraph/moduleGraph.js';
 import { EngineStatus } from './status.js';
 
 import type { RequestTick } from './_types/requestTick.js';
-import type { Clock, ClockBuilder } from './clocks/index.js';
+import type { Clock, ClockFactory } from './clocks/index.js';
 import type { EngineModule, ModuleId } from './modules/index.js';
 
 /**
@@ -35,10 +35,10 @@ export class EngineCore {
   private readonly _clock: Clock;
 
   public constructor(
-    clockBuilder: ClockBuilder,
+    clockFactory: ClockFactory,
     private readonly _requestTick: RequestTick
   ) {
-    this._clock = clockBuilder();
+    this._clock = clockFactory();
   }
 
   /**

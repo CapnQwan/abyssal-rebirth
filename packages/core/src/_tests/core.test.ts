@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { fixedClockBuilder } from '../clocks/index.js';
+import { fixedClockFactory } from '../clocks/index.js';
 import { EngineCore } from '../core.js';
 import { ModuleId } from '../modules/index.js';
 import { EngineStatus } from '../status.js';
@@ -24,7 +24,7 @@ const schedule: RequestTick = (callback: () => void) => void Promise.resolve().t
 describe('core', () => {
   it('should register a module', () => {
     const module = new DummyModule();
-    const core = new EngineCore(fixedClockBuilder(60), schedule);
+    const core = new EngineCore(fixedClockFactory(60), schedule);
 
     expect(core.moduleIds).toHaveLength(0);
     expect(core.moduleIds).not.toContain(module.id);
@@ -36,7 +36,7 @@ describe('core', () => {
   });
 
   it('should start the engine', () => {
-    const core = new EngineCore(fixedClockBuilder(60), schedule);
+    const core = new EngineCore(fixedClockFactory(60), schedule);
 
     core.start();
     expect(core.status).toBe(EngineStatus.Running);
@@ -47,7 +47,7 @@ describe('core', () => {
     const ticks = 1000;
 
     const module = new DummyModule();
-    const core = new EngineCore(fixedClockBuilder(60), schedule);
+    const core = new EngineCore(fixedClockFactory(60), schedule);
     core.registerModule(module);
 
     await new Promise((resolve) => {
@@ -66,7 +66,7 @@ describe('core', () => {
   }, 10000);
 
   it('should allow the host to handle inputs', async () => {
-    const core = new EngineCore(fixedClockBuilder(60), schedule);
+    const core = new EngineCore(fixedClockFactory(60), schedule);
 
     core.start();
     expect(core.status).toBe(EngineStatus.Running);
@@ -90,7 +90,7 @@ describe('core', () => {
     module.tick = vi.fn(() => {
       tickCount++;
     });
-    const core = new EngineCore(fixedClockBuilder(60), scheduleTick);
+    const core = new EngineCore(fixedClockFactory(60), scheduleTick);
     core.registerModule(module);
 
     // Starting / Stopping the engine should increment the tick version

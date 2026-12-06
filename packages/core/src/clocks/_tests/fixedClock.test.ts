@@ -1,7 +1,7 @@
 import { lerp } from '@cult-frog/math';
 import { describe, expect, it } from 'vitest';
 
-import { fixedClockBuilder } from '../fixedClock.js';
+import { fixedClockFactory } from '../fixedClock.js';
 
 import type { Clock } from '../_types/clock.js';
 
@@ -38,6 +38,7 @@ const MIN_REFRESH_RATE: number = 1;
 /** Maximum supported refresh rate */
 const MAX_REFRESH_RATE: number = Number.MAX_SAFE_INTEGER;
 
+/** @todo - add seeded random tests, rather than pure random so that tests are reproducible */
 const CONFIGS: Config[] = [
   ...Array.from({ length: TYPICAL_RANGE }, (_, i) => createConfig(i + 1)),
   ...Array.from({ length: RANDOM_TEST_COUNT }, () =>
@@ -55,18 +56,22 @@ const INVALID_CONFIGS = [
   createConfig(Number.MIN_SAFE_INTEGER),
 ];
 
-const MANY_TICKS = 10_000;
+const LONG_RUN_REFRESH_RATES: number[] = [MIN_REFRESH_RATE, 60, TYPICAL_RANGE];
 
-describe('fixedClockBuilder', () => {
-  // @todo - add tests for fixedClockBuilder testing things like:
-  // - what happens if it's used multiple times?
-  // - Actually that's a really good point, should the factory or the class throw or both?
-  // like to me they both should throw, only the facotry will be public I think but internally
-  // if the clock gets used idk say for testing then they probably should both throw
-  // - Is anything decided at build time that should be fixed from then on?
-  // ^ not sure what this means exactly but we'll figure it out ^
-  it('has no tests implemented yet', () => {
-    expect(true).toBe(false);
+const LONG_RUN_CONFIGS: Config[] = LONG_RUN_REFRESH_RATES.map(createConfig);
+
+describe('fixedClockFactory', () => {
+  it.each(INVALID_CONFIGS)(
+    'should throw an error if the refresh rate ($refreshRate) is not a positive integer',
+    ({ refreshRate }) => {
+      expect(() => fixedClockFactory(refreshRate)).toThrow(RangeError);
+    }
+  );
+
+  it('should return a new factory function each call', () => {
+    const factory1 = fixedClockFactory(1);
+    const factory2 = fixedClockFactory(1);
+    expect(factory1).not.toBe(factory2);
   });
 });
 
@@ -75,14 +80,14 @@ describe('fixedClock', () => {
   it.each(INVALID_CONFIGS)(
     'should throw an error if the refresh rate ($refreshRate) is not a positive integer',
     ({ refreshRate }) => {
-      expect(() => fixedClockBuilder(refreshRate)()).toThrow(RangeError);
+      expect(() => fixedClockFactory(refreshRate)()).toThrow(RangeError);
     }
   );
 
   it.each(CONFIGS)(
     'should return the correct fixed deltaTime of $deltaTime based on the refresh rate $refreshRate',
     ({ refreshRate, deltaTime }) => {
-      expect(fixedClockBuilder(refreshRate)().deltaTime).approximately(
+      expect(fixedClockFactory(refreshRate)().deltaTime).approximately(
         deltaTime,
         createTolerance(deltaTime)
       );
@@ -92,7 +97,7 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     'should return the correct fixed deltaTimeMs of $deltaTimeMs based on the refresh rate $refreshRate',
     ({ refreshRate, deltaTimeMs }) => {
-      expect(fixedClockBuilder(refreshRate)().deltaTimeMs).approximately(
+      expect(fixedClockFactory(refreshRate)().deltaTimeMs).approximately(
         deltaTimeMs,
         createTolerance(deltaTimeMs)
       );
@@ -102,7 +107,7 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     'should return an elapsedTime of 0 after clock creation of $refreshRate',
     ({ refreshRate }) => {
-      expect(fixedClockBuilder(refreshRate)().elapsedTime).toBe(0);
+      expect(fixedClockFactory(refreshRate)().elapsedTime).toBe(0);
     }
   );
 
@@ -111,16 +116,16 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     'should return an elapsedTime of 0 after calling reset() on a new clock with a refresh rate of $refreshRate',
     ({ refreshRate }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       clock.reset();
       expect(clock.elapsedTime).toBe(0);
     }
   );
 
   it.each(CONFIGS)(
-    'should return an elapsedTime of 0 after calling reset() on a already ticked clock with a refresh rate of $refreshRate',
+    'should return an elapsedTime of 0 after calling reset() on an already ticked clock with a refresh rate of $refreshRate',
     ({ refreshRate }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       for (let i = 0; i < 10; i++) clock.tick();
       clock.reset();
       expect(clock.elapsedTime).toBe(0);
@@ -130,16 +135,16 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     'should return a fixed deltaTime of $deltaTime after calling reset() on a new clock with a refresh rate of $refreshRate',
     ({ refreshRate, deltaTime }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       clock.reset();
       expect(clock.deltaTime).approximately(deltaTime, createTolerance(deltaTime));
     }
   );
 
   it.each(CONFIGS)(
-    'should return a fixed deltaTime of $deltaTime after calling reset() on a already ticked clock with a refresh rate of $refreshRate',
+    'should return a fixed deltaTime of $deltaTime after calling reset() on an already ticked clock with a refresh rate of $refreshRate',
     ({ refreshRate, deltaTime }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       for (let i = 0; i < 10; i++) clock.tick();
       clock.reset();
       expect(clock.deltaTime).approximately(deltaTime, createTolerance(deltaTime));
@@ -149,16 +154,16 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     'should return a fixed deltaTimeMs of $deltaTimeMs after calling reset() on a new clock with a refresh rate of $refreshRate',
     ({ refreshRate, deltaTimeMs }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       clock.reset();
       expect(clock.deltaTimeMs).approximately(deltaTimeMs, createTolerance(deltaTimeMs));
     }
   );
 
   it.each(CONFIGS)(
-    'should return a fixed deltaTimeMs of $deltaTimeMs after calling reset() on a already ticked clock with a refresh rate of $refreshRate',
+    'should return a fixed deltaTimeMs of $deltaTimeMs after calling reset() on an already ticked clock with a refresh rate of $refreshRate',
     ({ refreshRate, deltaTimeMs }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       for (let i = 0; i < 10; i++) clock.tick();
       clock.reset();
       expect(clock.deltaTimeMs).approximately(deltaTimeMs, createTolerance(deltaTimeMs));
@@ -179,12 +184,13 @@ describe('fixedClock', () => {
     if (callback) callback(clock, x);
   }
 
-  it.each(CONFIGS)(
-    `should return the correct elapsedTime every tick when calling tick() ${MANY_TICKS} times for a clock with a refresh rate of $refreshRate`,
+  it.each(LONG_RUN_CONFIGS)(
+    `should return the correct elapsedTime every tick when calling tick() for a simulated hour for a clock with a refresh rate of $refreshRate`,
     ({ refreshRate, deltaTimeMs }) => {
       const failures: [number, number, number][] = [];
-      const clock = fixedClockBuilder(refreshRate)();
-      runXTicks(clock, MANY_TICKS, (clock, index) => {
+      const iterations = refreshRate * 60 * 60;
+      const clock = fixedClockFactory(refreshRate)();
+      runXTicks(clock, iterations, (clock, index) => {
         const expected = deltaTimeMs * index;
         const tolerance = createTolerance(expected);
         const actual = clock.elapsedTime;
@@ -197,7 +203,7 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     `should return the correct deltaTime every tick when calling tick() 10 times for a clock with a refresh rate of $refreshRate`,
     ({ refreshRate, deltaTime }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       runXTicks(clock, 10, (clock) => {
         expect(clock.deltaTime).approximately(deltaTime, createTolerance(deltaTime));
       });
@@ -207,7 +213,7 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     `should return the correct deltaTimeMs every tick when calling tick() 10 times for a clock with a refresh rate of $refreshRate`,
     ({ refreshRate, deltaTimeMs }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       runXTicks(clock, 10, (clock) => {
         expect(clock.deltaTimeMs).approximately(deltaTimeMs, createTolerance(deltaTimeMs));
       });
@@ -217,7 +223,7 @@ describe('fixedClock', () => {
   it.each(CONFIGS)(
     'should return the correct elapsedTime after restarting the clock with a refresh rate of $refreshRate multiple times',
     ({ refreshRate, deltaTimeMs }) => {
-      const clock = fixedClockBuilder(refreshRate)();
+      const clock = fixedClockFactory(refreshRate)();
       const failures: [number, number, number][] = [];
 
       const ticksPerLoop = 10;
