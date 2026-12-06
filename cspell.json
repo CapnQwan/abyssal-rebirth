@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+  "version": "0.2",
+  "language": "en,en-GB",
+  "useGitignore": true,
+  "ignorePaths": ["pnpm-lock.yaml"],
+  "words": ["glslang", "Initializable", "lerp", "tickable", "Vite", "webgpu", "webp", "wgsl"],
+  "ignoreWords": ["Capn", "dbaeumer", "esbenp", "Qwan", "rvest"]
+}

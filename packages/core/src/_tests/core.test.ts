@@ -112,7 +112,7 @@ describe('core', () => {
 
     // The first two ticks should be "dead", I.E. there tick version should
     // not match the current tick version. so they should not be processed.
-    // The number of scheduled ticks should be decrecased by one each time
+    // The number of scheduled ticks should be decreased by one each time
     // confirming that the next tick was not scheduled.
     stepTick();
     expect(tickCount).toBe(0);
@@ -123,7 +123,7 @@ describe('core', () => {
     expect(scheduledTicks.length).toBe(1);
 
     // Now that all of the dead ticks have been skipped over, the next tick should be processed correctly
-    // The lengeth of scheduled ticks from hence forth should be one, confirming that the next tick was scheduled.
+    // The length of scheduled ticks from hence forth should be one, confirming that the next tick was scheduled.
     stepTick();
     expect(tickCount).toBe(1);
     expect(scheduledTicks.length).toBe(1);

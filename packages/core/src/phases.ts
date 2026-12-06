@@ -4,7 +4,7 @@ export enum EnginePhase {
   FrameStart,
   /** The assets phase. Loads and prepares assets. */
   Assets,
-  /** The input phase. Updateds input states for the frame. */
+  /** The input phase. Updates input states for the frame. */
   Input,
   /** The pre simulation phase. Prepares the simulation state for the frame. */
   PreSimulation,

@@ -1,10 +1,10 @@
 ## Testing
 
-When writting tests for the engine please refer to this document to know what the expectations
+When writing tests for the engine please refer to this document to know what the expectations
 are for any written tests in this repo.
 
 If you are stuck and unsure what to add to your tests then this document might also be useful
-in assisting with some ideas or addional approachs to your tests
+in assisting with some ideas or additional approaches to your tests
 
 ### Common testing rules:
 

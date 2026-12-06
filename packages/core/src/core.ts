@@ -76,7 +76,7 @@ export class EngineCore {
   /**
    * The main tick loop.
    * Walks through all the modules based on the order given via the module graph.
-   * And runs thier tick logic.
+   * And runs their tick logic.
    *
    * @todo - Proper error handling needs to be added in case modules throw errors.
    */

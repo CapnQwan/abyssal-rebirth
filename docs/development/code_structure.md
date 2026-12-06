@@ -9,7 +9,7 @@ Folder and File Structures, Package structure... Anything about the foundations 
 
 ### Folder Structure
 
-### Package Strucutre
+### Package Structure
 
 ### Internal Testing Utilities
 
@@ -19,7 +19,7 @@ Folder and File Structures, Package structure... Anything about the foundations 
 
 ### Debugging APIs
 
-Any debugging APIs for testing or debugging perposes only will no be counted towards any major version bumps.
+Any debugging APIs for testing or debugging purposes only will no be counted towards any major version bumps.
 As this is the case all debugging APIs must explicitly state this. please prefix any debugging APIs with one
 of the following depending on it's purpose and use case:
 - `unstable_` / `experimental_` - most likely to change or be removed
