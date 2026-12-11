@@ -2,20 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { fixedClockFactory } from '../clocks/index.js';
 import { EngineCore } from '../core.js';
-import { ModuleId } from '../modules/index.js';
 import { EngineStatus } from '../status.js';
+import { DummyModule } from '../testing/dummyModule.js';
 
 import type { RequestTick } from '../_types/requestTick.js';
-import type { EngineModule } from '../modules/index.js';
-
-class DummyModule implements EngineModule {
-  public id = ModuleId.create('dummy');
-  public requires: ModuleId[] = [];
-  public tickCount = 0;
-  public tick = vi.fn();
-  public initialize = vi.fn();
-  public dispose = vi.fn();
-}
 
 /** @todo - this should be a proper scheduler this version blocks I/O and causes vitest to hang if the engine is not stopped */
 /** @todo - also a manual ticker schedule would be nice to have for testing too */

@@ -1,15 +1,20 @@
 import type { EngineModule, ModuleId } from '../modules/index.js';
 
 /**
- * The ModuleGraph for the engine. Used for ordering the modules so that
- * they are called in the correct order. depending on their dependencies.
+ * The ModuleGraph for the engine.
+ * Used for ordering the modules so that they are called in the correct order.
  *
- * @todo - Add DAG support, currently the modules are added in the order they are added.
+ * Currently the module graph order is built in the same order that modules are added in.
+ *
+ * @todo - Add DAG support {@link https://github.com/CapnQwan/abyssal-rebirth/blob/docs/development/roadmap.md}
  */
 export class ModuleGraph {
-  /** The modules to be scheduled. */
+  /** The modules that have been registered to the graph */
   private _modules: EngineModule[] = [];
 
+  /**
+   * Readonly live view into the graphs ordered modules.
+   */
   public get ordered(): readonly EngineModule[] {
     return this._modules;
   }
@@ -17,10 +22,15 @@ export class ModuleGraph {
   /**
    * Add a module to the graph.
    *
-   * Only one module with the same id can be added to the graph.
+   * Currently the order for the modules is determined based on the
+   * order they are added by. So add() just appends the module to the
+   * end of the array.
    *
-   * @todo - Add DAG support, currently the modules are added in the order they are added.
+   * Only one module with the same id can be present in the graph at a
+   * time. so calling add() for a module that is currently in the graph
+   * will throw
    *
+   * @param module - The {@link EngineModule} to add to the graph
    * @throws {Error} If a module with the same id already exists.
    */
   public add(module: EngineModule): void {
@@ -33,12 +43,22 @@ export class ModuleGraph {
   /**
    * Removes a module from the graph.
    *
+   * This frees the id of the module allowing it to be registered via {@link ModuleGraph.add}
+   * afterwards
+   *
+   * All other modules are left in place with any modules after the removed module being shifted
+   * down. So all the modules
+   *
+   * If there is no module with the same id present in the graph then
+   * nothing is removed and it returns undefined.
+   *
+   * @param id - The id of the module that is to be removed if present
    * @returns The removed module if it was found, otherwise undefined.
    */
   public remove(id: ModuleId): EngineModule | undefined {
-    const module = this._modules.find((m) => m.id === id);
-    if (!module) return undefined;
-    this._modules = this._modules.filter((m) => m.id !== id);
+    const moduleIndex = this._modules.findIndex((mod) => mod.id === id);
+    if (moduleIndex === -1) return undefined;
+    const [module] = this._modules.splice(moduleIndex, 1);
     return module;
   }
 }

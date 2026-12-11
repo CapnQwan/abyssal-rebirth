@@ -1,23 +1,23 @@
 @todo - properly write and structure this, just dumping some bits and pieces for the meantime
 
-## Code Structure
+# Code Structure
 
 Here you will find specifications on code structure, this covers everything from; Public APIs, 
 Folder and File Structures, Package structure... Anything about the foundations of this repo.
 
-### File Structure
+## File Structure
 
-### Folder Structure
+## Folder Structure
 
-### Package Structure
+## Package Structure
 
-### Internal Testing Utilities
+## Internal Testing Utilities
 
-### Internal Only Dependencies
+## Internal Only Dependencies
 
-### Public APIs
+## Public APIs
 
-### Debugging APIs
+## Debugging APIs
 
 Any debugging APIs for testing or debugging purposes only will no be counted towards any major version bumps.
 As this is the case all debugging APIs must explicitly state this. please prefix any debugging APIs with one
