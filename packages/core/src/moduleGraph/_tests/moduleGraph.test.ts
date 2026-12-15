@@ -39,11 +39,14 @@ describe('moduleGraph', () => {
       expect(view).toEqual(modules);
     }
 
-    for (const module of graph.ordered) {
-      graph.remove(module.id);
+    for (const module of modules) {
+      expect(graph.remove(module.id)).toBe(module);
       expect(view.length).toBe(graph.ordered.length);
       expect(view).toEqual(graph.ordered);
     }
+
+    expect(view).toHaveLength(0);
+    expect(graph.ordered).toHaveLength(0);
   });
 
   /** Add() */
@@ -134,8 +137,7 @@ describe('moduleGraph', () => {
     });
   });
 
-  it('should keep the modules in order when removing a module');
-  {
+  it('should keep the modules in order when removing a module', () => {
     const graph = new ModuleGraph();
     let modules: DummyModule[] = [];
 
@@ -152,7 +154,7 @@ describe('moduleGraph', () => {
     modules = modules.filter((module) => module.id !== removedModule.id);
 
     for (let i = 0; i < modules.length; i++) expect(graph.ordered[i]).toBe(modules[i]);
-  }
+  });
 
   it.todo('should order modules based on the modules that they are after');
 

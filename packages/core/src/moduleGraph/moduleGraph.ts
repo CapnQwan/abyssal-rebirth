@@ -6,14 +6,14 @@ import type { EngineModule, ModuleId } from '../modules/index.js';
  *
  * Currently the module graph order is built in the same order that modules are added in.
  *
- * @todo - Add DAG support {@link https://github.com/CapnQwan/abyssal-rebirth/blob/docs/development/roadmap.md}
+ * @todo - Add DAG support {@link https://github.com/CapnQwan/abyssal-rebirth/blob/main/docs/development/roadmap.md}
  */
 export class ModuleGraph {
   /** The modules that have been registered to the graph */
   private _modules: EngineModule[] = [];
 
   /**
-   * Readonly live view into the graphs ordered modules.
+   * Live view into the graphs ordered modules.
    */
   public get ordered(): readonly EngineModule[] {
     return this._modules;
@@ -47,7 +47,7 @@ export class ModuleGraph {
    * afterwards
    *
    * All other modules are left in place with any modules after the removed module being shifted
-   * down. So all the modules
+   * down. So all the modules should keep there order with the single module removed
    *
    * If there is no module with the same id present in the graph then
    * nothing is removed and it returns undefined.
