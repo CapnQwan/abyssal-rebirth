@@ -6,11 +6,9 @@ import { ModuleGraph } from '../moduleGraph.js';
 
 import type { EngineModule } from '../../modules/index.js';
 
-const DUPLICATED_MODULE_NAMES = ['duplicate_id', 'duplicate_id', 'duplicate_id'];
-const DUPLICATED_MODULE_IDS = DUPLICATED_MODULE_NAMES.map(ModuleId.create);
-
 const MODULE_NAMES = ['module_a', 'module_b', 'module_c', 'module_d', 'module_e', 'module_f'];
 const MODULE_IDS = MODULE_NAMES.map(ModuleId.create);
+const MODULES: readonly EngineModule[] = MODULE_IDS.map(createDummyModule);
 
 function createDummyModule(id: ModuleId): DummyModule {
   const module = new DummyModule();
@@ -20,140 +18,142 @@ function createDummyModule(id: ModuleId): DummyModule {
 
 describe('moduleGraph', () => {
   /** Constructor() */
+
   it('should not have any registered modules right after construction', () => {
-    expect(new ModuleGraph().ordered.length).toBe(0);
+    expect(new ModuleGraph().ordered).toHaveLength(0);
   });
 
   /** order */
+
   it('should be a live view into the module graph', () => {
-    const modules: EngineModule[] = [];
     const graph = new ModuleGraph();
     const view = graph.ordered;
 
-    expect(view).toEqual([]);
-    for (const id of MODULE_IDS) {
-      const module = createDummyModule(id);
-      graph.add(module);
-      modules.push(module);
-      expect(view).toEqual(graph.ordered);
-      expect(view).toEqual(modules);
-    }
+    const compareView = (): void => {
+      expect(view).toHaveLength(graph.ordered.length);
+      view.forEach((mod, index) => {
+        expect(mod).toBe(graph.ordered[index]);
+      });
+    };
 
-    for (const module of modules) {
-      expect(graph.remove(module.id)).toBe(module);
-      expect(view.length).toBe(graph.ordered.length);
-      expect(view).toEqual(graph.ordered);
-    }
+    compareView();
+
+    MODULES.forEach((mod) => {
+      graph.add(mod);
+      compareView();
+    });
+
+    MODULES.forEach((mod) => {
+      expect(graph.remove(mod.id)).toBe(mod);
+      compareView();
+    });
 
     expect(view).toHaveLength(0);
-    expect(graph.ordered).toHaveLength(0);
   });
 
   /** Add() */
 
-  it('should append registered modules to the end of the modules array', () => {
+  it('should register the modules in order, new modules being added to the end of the array', () => {
     const graph = new ModuleGraph();
-    expect(graph.ordered).toHaveLength(0);
 
-    let i = 0;
-    for (const id of MODULE_IDS) {
-      i++;
-      const module = createDummyModule(id);
+    MODULES.forEach((module, index) => {
       graph.add(module);
-      expect(graph.ordered).toHaveLength(i);
-      expect(graph.ordered[graph.ordered.length - 1]).toBe(module);
-    }
-  });
-
-  it('should register the modules in order', () => {
-    const graph = new ModuleGraph();
-    for (const id of MODULE_IDS) graph.add(createDummyModule(id));
-
-    const graphModuleIds = graph.ordered.map((mod) => mod.id);
-    expect(graphModuleIds).toEqual(MODULE_IDS);
+      expect(graph.ordered).toHaveLength(index + 1);
+      graph.ordered.forEach((mod, i) => {
+        expect(mod).toBe(MODULES[i]);
+      });
+    });
   });
 
   it('should throw if multiple modules with the same id are registered to it', () => {
     const graph = new ModuleGraph();
-    expect(() =>
-      DUPLICATED_MODULE_IDS.forEach((id) => {
-        graph.add(createDummyModule(id));
-      })
-    ).toThrow();
+
+    const module = createDummyModule(ModuleId.create('module'));
+
+    graph.add(module);
+    expect(() => graph.add(createDummyModule(ModuleId.create('module')))).toThrow(Error);
+    expect(() => graph.add(createDummyModule(ModuleId.create('module')))).toThrow(Error);
+
+    expect(graph.ordered).toHaveLength(1);
+    graph.ordered.forEach((mod) => {
+      expect(mod).toBe(module);
+    });
   });
 
   /** remove() */
 
-  it('should remove a module array when the remove method is called with a registered modules id', () => {
+  it('should return the removed module if it was present in the graph', () => {
     const graph = new ModuleGraph();
-    const modules: DummyModule[] = [];
-    MODULE_IDS.forEach((id) => {
-      const module = createDummyModule(id);
-      modules.push(module);
-      graph.add(module);
+
+    MODULES.forEach((mod) => {
+      graph.add(mod);
     });
-
-    expect(graph.ordered).toHaveLength(MODULE_IDS.length);
-
-    let i = 0;
-    modules.forEach((module) => {
-      i++;
-      graph.remove(module.id);
-      expect(graph.ordered).toHaveLength(MODULE_IDS.length - i);
+    MODULES.forEach((mod, i) => {
+      expect(graph.remove(mod.id)).toBe(mod);
+      expect(graph.ordered).toHaveLength(MODULES.length - i - 1);
     });
   });
 
   it('should not change the a module array when the remove method is called with a id that is not registered', () => {
     const graph = new ModuleGraph();
-    MODULE_IDS.forEach((id) => {
-      graph.add(createDummyModule(id));
+    MODULES.forEach((mod) => {
+      graph.add(mod);
     });
-
-    expect(graph.ordered).toHaveLength(MODULE_IDS.length);
 
     for (let i = 0; i < 10; i++) {
       graph.remove(ModuleId.create(`${i}`));
-      expect(graph.ordered).toHaveLength(MODULE_IDS.length);
+      expect(graph.ordered).toHaveLength(MODULES.length);
+      MODULES.forEach((mod, j) => {
+        expect(graph.ordered[j]).toBe(mod);
+      });
     }
-  });
-
-  it('should return the removed module if it was present in the graph', () => {
-    const graph = new ModuleGraph();
-    const modules: DummyModule[] = [];
-    MODULE_IDS.forEach((id) => {
-      const module = createDummyModule(id);
-      modules.push(module);
-      graph.add(module);
-    });
-    modules.forEach((module) => {
-      expect(graph.remove(module.id)).toBe(module);
-    });
   });
 
   it('should return undefined if a removed module is not present in the graph', () => {
     const graph = new ModuleGraph();
-    MODULE_IDS.forEach((id) => {
-      expect(graph.remove(id)).toBe(undefined);
+    MODULES.forEach((mod) => {
+      expect(graph.remove(mod.id)).toBe(undefined);
     });
   });
 
   it('should keep the modules in order when removing a module', () => {
     const graph = new ModuleGraph();
-    let modules: DummyModule[] = [];
-
-    MODULE_IDS.forEach((id) => {
-      const module = createDummyModule(id);
-      modules.push(module);
-      graph.add(module);
-    });
 
     // biome-ignore lint/style/noNonNullAssertion: Module id is defined in the constants
-    const removedModule = modules[2]!;
+    const removedModule = MODULES[2]!;
     expect(removedModule).toBeDefined();
-    graph.remove(removedModule.id);
-    modules = modules.filter((module) => module.id !== removedModule.id);
 
-    for (let i = 0; i < modules.length; i++) expect(graph.ordered[i]).toBe(modules[i]);
+    const modules = MODULES.filter((mod) => mod.id !== removedModule.id);
+
+    MODULES.forEach((mod) => {
+      graph.add(mod);
+    });
+
+    graph.remove(removedModule.id);
+    modules.forEach((mod, i) => {
+      expect(graph.ordered[i]).toBe(mod);
+    });
+  });
+
+  // removed() + add()
+
+  it('should free the id of the module during remove() allowing for modules with that id to be added again', () => {
+    const graph = new ModuleGraph();
+
+    MODULES.forEach((mod) => {
+      graph.add(mod);
+    });
+
+    MODULES.forEach((mod) => {
+      graph.remove(mod.id);
+    });
+
+    expect(graph.ordered).toHaveLength(0);
+
+    MODULES.forEach((mod, index) => {
+      graph.add(mod);
+      expect(graph.ordered).toHaveLength(index + 1);
+    });
   });
 
   it.todo('should order modules based on the modules that they are after');
