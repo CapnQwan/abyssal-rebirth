@@ -14,6 +14,14 @@ export class ModuleGraph {
 
   /**
    * Live view into the graphs ordered modules.
+   *
+   * @todo - potentially update the docs for this depending on the test findings
+   * This class guarantees no safety whilst operating on the ordered modules.
+   * Whilst operating on this remove() and add() should not be called opting for
+   * only calling them before or after any iteration logic has run
+   *
+   * @todo - address what would actually happen if someone breaks the rules so that
+   * they are able to see "oh I have this issue because I iterated over order and removed modules"
    */
   public get ordered(): readonly EngineModule[] {
     return this._modules;

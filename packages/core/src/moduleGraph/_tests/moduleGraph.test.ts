@@ -156,6 +156,40 @@ describe('moduleGraph', () => {
     });
   });
 
+  // ordered + add()
+
+  /** @todo - give a proper name to this once how the current iteration and
+   * potentially the desired interaction of iteration + remove() are resolved
+   */
+  it('does something when calling add() whilst operating on the ordered modules', () => {
+    const graph = new ModuleGraph();
+    const additionalModules = MODULES.map((_, index) =>
+      createDummyModule(ModuleId.create(`additional_module_${index}`))
+    );
+
+    MODULES.forEach((mod) => {
+      graph.add(mod);
+    });
+
+    const visitedModules: EngineModule[] = [];
+    let index = 0;
+    for (const mod of graph.ordered) {
+      const additionalModule = additionalModules[index];
+      if (additionalModule) graph.add(additionalModule);
+      visitedModules.push(mod);
+      index++;
+    }
+
+    expect(visitedModules).toHaveLength(MODULES.length + additionalModules.length);
+  });
+
+  // ordered + remove()
+
+  /** @todo - give a proper name to this once how the current iteration and
+   * potentially the desired interaction of iteration + remove() are resolved
+   */
+  it('does something when calling remove() whilst operating on the ordered modules', () => {});
+
   it.todo('should order modules based on the modules that they are after');
 
   it.todo('should not throw if a module it is after is not present');
