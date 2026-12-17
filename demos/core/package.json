@@ -1,0 +1,21 @@
+{
+  "name": "@abyssal-rebirth/core-demo",
+  "version": "0.0.0",
+  "description": "A demo to show how core works and that it is truly working",
+  "license": "MIT",
+  "author": "Quin Partridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@abyssal-rebirth/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "vite": "^8.4.4"
+  }
+}
