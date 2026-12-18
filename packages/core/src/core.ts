@@ -6,39 +6,50 @@ import type { Clock, ClockFactory } from './clocks/index.js';
 import type { EngineModule, ModuleId } from './modules/index.js';
 
 /**
- * The core engine class. This is the main class for the engine.
- * Responsible for managing the engine lifecycle and the tick cycle.
- * Handling the registration of modules and the scheduling of their ticks.
+ * The core engine class. This is the heart of the engine.
+ *
+ * This class is responsible for the tick cycle of the engine and enforces that it will only ever
+ * have one tick cycle running at a time
+ *
+ * Responsible for managing the engine lifecycle making sure that all resources that have been freed
+ * after the engine has been halted
  */
 export class EngineCore {
   /**
-   * The module graph for the engine. Used for ordering the modules so that
-   * they are called in the correct order. depending on their dependencies.
+   * The module graph for the engine.
+   *
+   * Responsible for keeping the modules in a particular order so that
+   * the this class can tick over them in that particular order
    */
-  private readonly _graph = new ModuleGraph();
+  readonly #graph = new ModuleGraph();
+
+  /**
+   * The request tick
+   */
+  readonly #requestTick: RequestTick;
 
   /**
    * The current status of the engine.
-   * Whether the engine is running, halted, or has been disposed of.
+   * Whether the engine is currently running, halted, or has been disposed of.
+   *
+   * When the engine has been disposed of it should not be able to be b
    */
-  private _status = EngineStatus.Halted;
+  #status: EngineStatus = EngineStatus.Halted;
   /**
    * The version of the current tick loop.
    * Used to prevent multiple tick cycles from running simultaneously.
    */
-  private _tickVersion = 0;
+  #tickVersion = 0;
 
   /**
    * The clock for the engine.
    * Used to track the time and schedule the ticks.
    */
-  private readonly _clock: Clock;
+  readonly #clock: Clock;
 
-  public constructor(
-    clockFactory: ClockFactory,
-    private readonly _requestTick: RequestTick
-  ) {
-    this._clock = clockFactory();
+  public constructor(clockFactory: ClockFactory, requestTick: RequestTick) {
+    this.#clock = clockFactory();
+    this.#requestTick = requestTick;
   }
 
   /**
@@ -46,11 +57,11 @@ export class EngineCore {
    * Whether the engine is running, halted, or has been disposed of.
    */
   public get status(): EngineStatus {
-    return this._status;
+    return this.#status;
   }
 
   public get moduleIds(): readonly ModuleId[] {
-    return this._graph.ordered.map((m) => m.id);
+    return this.#graph.ordered.map((m) => m.id);
   }
 
   /**
@@ -64,13 +75,13 @@ export class EngineCore {
    * @throws {Error} If the engine has been disposed of.
    */
   public start(): void {
-    if (this._status === EngineStatus.Disposed)
+    if (this.#status === EngineStatus.Disposed)
       throw new Error(`Error starting engine: Engine has been disposed of.`);
-    if (this._status === EngineStatus.Running) return;
-    this._status = EngineStatus.Running;
-    this._tickVersion++;
-    this._clock.reset();
-    this._scheduleTick(this._tickVersion);
+    if (this.#status === EngineStatus.Running) return;
+    this.#status = EngineStatus.Running;
+    this.#tickVersion++;
+    this.#clock.reset();
+    this.#scheduleTick(this.#tickVersion);
   }
 
   /**
@@ -80,18 +91,18 @@ export class EngineCore {
    *
    * @todo - Proper error handling needs to be added in case modules throw errors.
    */
-  private _tick(version: number): void {
-    if (this._status !== EngineStatus.Running) return;
-    if (version !== this._tickVersion) return;
+  #tick(version: number): void {
+    if (this.#status !== EngineStatus.Running) return;
+    if (version !== this.#tickVersion) return;
 
     try {
-      this._clock.tick();
-      for (const module of this._graph.ordered) module.tick();
+      this.#clock.tick();
+      for (const module of this.#graph.ordered) module.tick();
     } catch (_) {
       /** @todo - Add proper error handling with options to retry or abort the tick. */
     }
 
-    this._scheduleTick(version);
+    this.#scheduleTick(version);
   }
 
   /**
@@ -99,12 +110,12 @@ export class EngineCore {
    *
    * @todo - Add proper error handling with options to retry or abort the tick.
    */
-  private _scheduleTick(version: number): void {
-    if (this._status !== EngineStatus.Running) return;
-    if (version !== this._tickVersion) return;
+  #scheduleTick(version: number): void {
+    if (this.#status !== EngineStatus.Running) return;
+    if (version !== this.#tickVersion) return;
 
     try {
-      this._requestTick(() => this._tick(version));
+      this.#requestTick(() => this.#tick(version));
     } catch (_) {
       /** @todo - Add proper error handling with options to retry or abort the tick. */
     }
@@ -115,8 +126,8 @@ export class EngineCore {
    * Returning silently if the engine is not running.
    */
   public stop(): void {
-    if (this._status !== EngineStatus.Running) return;
-    this._status = EngineStatus.Halted;
+    if (this.#status !== EngineStatus.Running) return;
+    this.#status = EngineStatus.Halted;
   }
 
   /**
@@ -124,10 +135,10 @@ export class EngineCore {
    * This stops the engine and disposes of all of its modules.
    */
   public dispose(): void {
-    if (this._status === EngineStatus.Disposed) return;
+    if (this.#status === EngineStatus.Disposed) return;
     this.stop();
-    this._status = EngineStatus.Disposed;
-    for (const module of this._graph.ordered) module.dispose();
+    this.#status = EngineStatus.Disposed;
+    for (const module of this.#graph.ordered) module.dispose();
   }
 
   /**
@@ -141,12 +152,12 @@ export class EngineCore {
    * @throws {Error} If the engine is not halted.
    * @throws {Error} If a module with the same id already exists.
    */
-  public registerModule(module: EngineModule): void {
-    if (this._status !== EngineStatus.Halted)
+  public addModule(module: EngineModule): void {
+    if (this.#status !== EngineStatus.Halted)
       throw new Error(
         `Error registering module ${module.id}: Module registration is only allowed when the engine is halted.`
       );
-    this._graph.add(module);
+    this.#graph.add(module);
   }
 
   /**
@@ -154,7 +165,7 @@ export class EngineCore {
    *
    * Calls dispose on the module if it was found.
    */
-  public unregisterModule(id: ModuleId): void {
-    this._graph.remove(id)?.dispose();
+  public removeModule(id: ModuleId): void {
+    this.#graph.remove(id)?.dispose();
   }
 }

@@ -21,17 +21,17 @@ function validateRefreshRate(refreshRate: number): void {
  */
 class FixedClock implements Clock {
   /** The delta time of the clock in milliseconds */
-  private _deltaTimeMs: number;
+  #deltaTimeMs: number;
   /** The delta time of the clock in seconds */
-  private _deltaTime: number;
+  #deltaTime: number;
   /** The elapsed time of the clock in milliseconds */
-  private _elapsedTime = 0;
+  #elapsedTime = 0;
 
   public constructor(refreshRate: number) {
     validateRefreshRate(refreshRate);
 
-    this._deltaTimeMs = 1000 / refreshRate;
-    this._deltaTime = this._deltaTimeMs / 1000;
+    this.#deltaTimeMs = 1000 / refreshRate;
+    this.#deltaTime = this.#deltaTimeMs / 1000;
   }
 
   /**
@@ -40,7 +40,7 @@ class FixedClock implements Clock {
    * Sets the elapsed time to 0.
    */
   public reset(): void {
-    this._elapsedTime = 0;
+    this.#elapsedTime = 0;
   }
 
   /**
@@ -49,7 +49,7 @@ class FixedClock implements Clock {
    * Increments the elapsed time by the fixed delta time in milliseconds.
    */
   public tick(): void {
-    this._elapsedTime += this._deltaTimeMs;
+    this.#elapsedTime += this.#deltaTimeMs;
   }
 
   /**
@@ -59,7 +59,7 @@ class FixedClock implements Clock {
    * 1000 / refreshRate
    */
   public get deltaTimeMs(): number {
-    return this._deltaTimeMs;
+    return this.#deltaTimeMs;
   }
 
   /**
@@ -69,7 +69,7 @@ class FixedClock implements Clock {
    * (1000 / refreshRate) / 1000
    */
   public get deltaTime(): number {
-    return this._deltaTime;
+    return this.#deltaTime;
   }
 
   /**
@@ -83,7 +83,7 @@ class FixedClock implements Clock {
    * The elapsed time is always in milliseconds.
    */
   public get elapsedTime(): number {
-    return this._elapsedTime;
+    return this.#elapsedTime;
   }
 }
 

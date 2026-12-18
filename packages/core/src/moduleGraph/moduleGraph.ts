@@ -10,7 +10,7 @@ import type { EngineModule, ModuleId } from '../modules/index.js';
  */
 export class ModuleGraph {
   /** The modules that have been registered to the graph */
-  private _modules: EngineModule[] = [];
+  #modules: EngineModule[] = [];
 
   /**
    * Live view into the graphs ordered modules.
@@ -25,7 +25,7 @@ export class ModuleGraph {
    * entirely.
    */
   public get ordered(): readonly EngineModule[] {
-    return this._modules;
+    return this.#modules;
   }
 
   /**
@@ -41,10 +41,10 @@ export class ModuleGraph {
    * @throws {Error} If a module with the same id already exists.
    */
   public add(module: EngineModule): void {
-    if (this._modules.some((m) => m.id === module.id))
+    if (this.#modules.some((m) => m.id === module.id))
       throw new Error(`Module with id ${module.id} already exists.`);
 
-    this._modules.push(module);
+    this.#modules.push(module);
   }
 
   /**
@@ -63,9 +63,9 @@ export class ModuleGraph {
    * @returns The removed module if it was found, otherwise undefined.
    */
   public remove(id: ModuleId): EngineModule | undefined {
-    const moduleIndex = this._modules.findIndex((mod) => mod.id === id);
+    const moduleIndex = this.#modules.findIndex((mod) => mod.id === id);
     if (moduleIndex === -1) return undefined;
-    const [module] = this._modules.splice(moduleIndex, 1);
+    const [module] = this.#modules.splice(moduleIndex, 1);
     return module;
   }
 }

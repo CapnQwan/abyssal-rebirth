@@ -9,16 +9,39 @@ import type { RequestTick } from '../_types/requestTick.js';
 
 /** @todo - this should be a proper scheduler this version blocks I/O and causes vitest to hang if the engine is not stopped */
 /** @todo - also a manual ticker schedule would be nice to have for testing too */
-const schedule: RequestTick = (callback: () => void) => void Promise.resolve().then(callback);
+const REQUEST_TICK: RequestTick = (callback: () => void) => void Promise.resolve().then(callback);
 
 describe('core', () => {
+  // constructor()
+
+  // status
+
+  // moduleIds
+
+  // start()
+
+  // stop()
+
+  // dispose()
+
+  // addModule()
+
+  // removeModule()
+
+  // start() + status
+  // start() + moduleIds
+  // start() + stop()
+  // start() + dispose()
+  // start() + addModule()
+  // start() + removeModule()
+
   it('should register a module', () => {
     const module = new DummyModule();
     const core = new EngineCore(fixedClockFactory(60), schedule);
 
     expect(core.moduleIds).toHaveLength(0);
     expect(core.moduleIds).not.toContain(module.id);
-    core.registerModule(module);
+    core.addModule(module);
 
     expect(core.moduleIds).toHaveLength(1);
     expect(core.moduleIds).toContain(module.id);
@@ -38,7 +61,7 @@ describe('core', () => {
 
     const module = new DummyModule();
     const core = new EngineCore(fixedClockFactory(60), schedule);
-    core.registerModule(module);
+    core.addModule(module);
 
     await new Promise((resolve) => {
       module.tick = vi.fn(() => {
@@ -81,7 +104,7 @@ describe('core', () => {
       tickCount++;
     });
     const core = new EngineCore(fixedClockFactory(60), scheduleTick);
-    core.registerModule(module);
+    core.addModule(module);
 
     // Starting / Stopping the engine should increment the tick version
     // making it so that any ticks still to be handled when the engine is

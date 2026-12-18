@@ -1,5 +1,6 @@
 /**
- * Method to request a tick. Injected into the engine core to allow for platform specific tick scheduling.
+ * Method to request a tick.
+ * An dependency injection intended for platform specific implementation for ticking event loops
  *
  * @example // web
  *  const requestTick: RequestTick = (callback) => {
