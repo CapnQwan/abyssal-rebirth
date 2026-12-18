@@ -15,13 +15,14 @@ export class ModuleGraph {
   /**
    * Live view into the graphs ordered modules.
    *
-   * @todo - potentially update the docs for this depending on the test findings
-   * This class guarantees no safety whilst operating on the ordered modules.
-   * Whilst operating on this remove() and add() should not be called opting for
-   * only calling them before or after any iteration logic has run
+   * This class does not guard against using {@link ModuleGraph.add} or {@link ModuleGraph.remove}
+   * whilst iterating over ordered. Because of this {@link ModuleGraph.add} or
+   * {@link ModuleGraph.remove} should only ever be called before or after iterating over ordered
    *
-   * @todo - address what would actually happen if someone breaks the rules so that
-   * they are able to see "oh I have this issue because I iterated over order and removed modules"
+   * Because ordered is a live view of the modules array, using {@link ModuleGraph.add} will append
+   * to the array. Causing the array to grow as you are iterating over it. Where as using
+   * {@link ModuleGraph.remove} will shift the array potentially causing modules to be skipped
+   * entirely.
    */
   public get ordered(): readonly EngineModule[] {
     return this._modules;
@@ -30,13 +31,11 @@ export class ModuleGraph {
   /**
    * Add a module to the graph.
    *
-   * Currently the order for the modules is determined based on the
-   * order they are added by. So add() just appends the module to the
-   * end of the array.
+   * Currently the order for the modules is determined based on the order they are added by. So this
+   * method just appends the module to the end of the array.
    *
-   * Only one module with the same id can be present in the graph at a
-   * time. so calling add() for a module that is currently in the graph
-   * will throw
+   * Only one module with the same id can be present in the graph at a time. so calling this method
+   * with a module whose id id is already in the graph will thrown an error
    *
    * @param module - The {@link EngineModule} to add to the graph
    * @throws {Error} If a module with the same id already exists.
