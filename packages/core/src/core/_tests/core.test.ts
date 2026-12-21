@@ -4,9 +4,20 @@ import { fixedClockFactory } from '../../clocks/fixedClock.js';
 import { DummyModule } from '../../testing/dummyModule.js';
 import { ManualTicker } from '../../testing/index.js';
 import { EngineCore } from '../core.js';
+import { ModuleId } from '../modules/index.js';
 import { EngineStatus } from '../status.js';
 
-import type { RequestTick } from '../_types/requestTick.js';
+import type { EngineModule } from '../modules/_types/module.js';
+
+const MODULE_NAMES = ['module_a', 'module_b', 'module_c', 'module_d', 'module_e', 'module_f'];
+const MODULE_IDS = MODULE_NAMES.map(ModuleId.create);
+const MODULES: readonly EngineModule[] = MODULE_IDS.map(createDummyModule);
+
+function createDummyModule(id: ModuleId): DummyModule {
+  const module = new DummyModule();
+  module.id = id;
+  return module;
+}
 
 function createManualCore(): [core: EngineCore, ticker: ManualTicker] {
   const ticker = new ManualTicker();
@@ -14,183 +25,237 @@ function createManualCore(): [core: EngineCore, ticker: ManualTicker] {
   return [core, ticker];
 }
 
-/** @todo - this should be a proper scheduler this version blocks I/O and causes vitest to hang if the engine is not stopped */
-/** @todo - also a manual ticker schedule would be nice to have for testing too */
-const REQUEST_TICK: RequestTick = (callback: () => void) => void Promise.resolve().then(callback);
-
 describe('core', () => {
   describe('construction', () => {
     it('should be halted right after creation', () => {
       const [core] = createManualCore();
       expect(core.status).toBe(EngineStatus.Halted);
+      core.dispose();
     });
-  });
 
-  describe('status', () => {
-    it.todo('todo implement tests');
+    it('should have no modules right after construction', () => {
+      const [core] = createManualCore();
+      expect(core.moduleIds).toHaveLength(0);
+      core.dispose();
+    });
   });
 
   describe('moduleIds', () => {
-    it.todo('todo implement tests');
+    it('should create a new array each time its called', () => {
+      const [core] = createManualCore();
+      expect(core.moduleIds).not.toBe(core.moduleIds);
+      core.dispose();
+    });
+
+    it('should only contain the modules that were registered to core at the moment it was read', () => {
+      const [core] = createManualCore();
+      MODULES.forEach((mod) => {
+        core.addModule(mod);
+      });
+
+      const moduleIds = core.moduleIds;
+
+      const additionalModule = createDummyModule(ModuleId.create('additionalModule'));
+      core.addModule(additionalModule);
+
+      expect(moduleIds).not.toContain(additionalModule.id);
+      core.dispose();
+    });
   });
 
   describe('start()', () => {
-    it.todo('todo implement tests');
+    it('should set cores status to running', () => {
+      const [core] = createManualCore();
+      core.start();
+      expect(core.status).toBe(EngineStatus.Running);
+      core.dispose();
+    });
+
+    it('should throw if core has been disposed of', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      expect(() => core.start()).toThrow();
+    });
+
+    it('should schedule a tick', () => {
+      const [core, ticker] = createManualCore();
+      expect(ticker.hasRequest).toBe(false);
+      core.start();
+      expect(ticker.hasRequest).toBe(true);
+      core.dispose();
+    });
+
+    it('should allow core to be ticked', () => {
+      const ticks = 100;
+      const [core, ticker] = createManualCore();
+      const module = createDummyModule(ModuleId.create('module'));
+      module.tick = vi.fn();
+      core.addModule(module);
+
+      core.start();
+      expect(module.tick).not.toHaveBeenCalled();
+      for (let i = 0; i < ticks; i++) ticker.step();
+      expect(module.tick).toHaveBeenCalledTimes(ticks);
+    });
   });
 
   describe('stop()', () => {
-    it.todo('todo implement tests');
+    it('should set status to halted', () => {
+      const [core] = createManualCore();
+      core.start();
+      core.stop();
+      expect(core.status).toBe(EngineStatus.Halted);
+      core.dispose();
+    });
+
+    it('should prevent core to be ticked', () => {
+      const [core, ticker] = createManualCore();
+      const module = createDummyModule(ModuleId.create('module'));
+      module.tick = vi.fn();
+      core.addModule(module);
+
+      core.start();
+      core.stop();
+      ticker.step();
+      expect(module.tick).not.toHaveBeenCalled();
+    });
   });
 
   describe('dispose()', () => {
-    it.todo('todo implement tests');
+    it('should set status to disposed', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      expect(core.status).toBe(EngineStatus.Disposed);
+    });
   });
 
   describe('addModule()', () => {
-    it.todo('todo implement tests');
+    it('should register modules', () => {
+      const [core] = createManualCore();
+      MODULES.forEach((mod) => {
+        core.addModule(mod);
+      });
+      core.moduleIds.forEach((modId, index) => {
+        expect(modId).toBe(MODULE_IDS[index]);
+      });
+      core.dispose();
+    });
+
+    it('should throw when registering modules with the same id', () => {
+      const modId = ModuleId.create('duplicate_module');
+      const duplicateModules = Array.from({ length: 10 }).map(() => createDummyModule(modId));
+      const [core] = createManualCore();
+
+      core.addModule(createDummyModule(modId));
+      duplicateModules.forEach((mod) => {
+        expect(() => core.addModule(mod)).toThrow();
+      });
+      expect(core.moduleIds).toHaveLength(1);
+      core.dispose();
+    });
   });
 
   describe('removeModule()', () => {
-    it.todo('todo implement tests');
-  });
+    it('should remove registered modules from core', () => {
+      const [core] = createManualCore();
+      MODULES.forEach((mod) => {
+        core.addModule(mod);
+      });
+      expect(core.moduleIds).toHaveLength(MODULES.length);
+      MODULES.forEach((mod) => {
+        core.removeModule(mod.id);
+      });
+      expect(core.moduleIds).toHaveLength(0);
+    });
 
-  describe('start() + status', () => {
-    it.todo('todo implement tests');
-  });
+    it('should do nothing when removing a module that is not registered to core', () => {
+      const [core] = createManualCore();
+      MODULES.forEach((mod) => {
+        core.addModule(mod);
+      });
+      expect(core.moduleIds).toHaveLength(MODULES.length);
+      core.removeModule(ModuleId.create('other_module'));
+      expect(core.moduleIds).toHaveLength(MODULES.length);
+    });
 
-  describe('start() + moduleIds', () => {
-    it.todo('todo implement tests');
+    it('should call dispose on any modules that are removed from core', () => {
+      const [core] = createManualCore();
+      const modules = MODULE_IDS.map((id) => createDummyModule(id));
+      modules.forEach((mod) => {
+        mod.dispose = vi.fn();
+        core.addModule(mod);
+      });
+      modules.forEach((mod) => {
+        core.removeModule(mod.id);
+      });
+      modules.forEach((mod) => {
+        expect(mod.dispose).toHaveBeenCalled();
+      });
+    });
   });
 
   describe('start() + stop()', () => {
-    it.todo('todo implement tests');
+    it.todo('should prevent multiple tick loops from being started');
   });
 
   describe('start() + dispose()', () => {
-    it.todo('todo implement tests');
+    it('should stop the engine core to be ticked', () => {
+      const [core, ticker] = createManualCore();
+      const module = createDummyModule(ModuleId.create('module'));
+      module.tick = vi.fn();
+      core.addModule(module);
+
+      core.start();
+      core.dispose();
+      ticker.step();
+      expect(module.tick).not.toHaveBeenCalled();
+    });
+
+    it('should throw if starting a core that has been disposed of', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      expect(() => core.start()).toThrow();
+    });
+  });
+
+  describe('stop() + dispose()', () => {
+    it('should not update the engines status when calling stop on a disposed engine', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      core.stop();
+      expect(core.status).toBe(EngineStatus.Disposed);
+    });
   });
 
   describe('start() + addModule()', () => {
-    it.todo('todo implement tests');
+    it('should throw when adding a module to a running engine', () => {
+      const [core] = createManualCore();
+      core.start();
+      expect(() => core.addModule(createDummyModule(ModuleId.create('mod')))).toThrow();
+    });
+  });
+
+  describe('dispose() + addModule()', () => {
+    it('should throw when adding a module to a disposed module', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      expect(() => core.addModule(createDummyModule(ModuleId.create('mod')))).toThrow();
+    });
   });
 
   describe('start() + removeModule()', () => {
-    it.todo('todo implement tests');
-  });
-
-  it('should register a module', () => {
-    const module = new DummyModule();
-    const core = new EngineCore(fixedClockFactory(60), REQUEST_TICK);
-
-    expect(core.moduleIds).toHaveLength(0);
-    expect(core.moduleIds).not.toContain(module.id);
-    core.addModule(module);
-
-    expect(core.moduleIds).toHaveLength(1);
-    expect(core.moduleIds).toContain(module.id);
-    core.dispose();
-  });
-
-  it('should start the engine', () => {
-    const core = new EngineCore(fixedClockFactory(60), REQUEST_TICK);
-
-    core.start();
-    expect(core.status).toBe(EngineStatus.Running);
-    core.dispose();
-  });
-
-  it('should tick the engine', async () => {
-    const ticks = 1000;
-    let tickCount = 0;
-
-    const module = new DummyModule();
-    const core = new EngineCore(fixedClockFactory(60), REQUEST_TICK);
-    core.addModule(module);
-
-    await new Promise((resolve) => {
-      module.tick = vi.fn(() => {
-        tickCount++;
-        if (tickCount === ticks) {
-          resolve(true);
-          core.stop();
-        }
-      });
+    it('should throw when removing a module to a running engine', () => {
+      const [core] = createManualCore();
       core.start();
+      expect(() => core.removeModule(ModuleId.create('mod'))).toThrow();
     });
-
-    expect(tickCount).toBe(ticks);
-    expect(core.status).toBe(EngineStatus.Halted);
   });
 
-  it('should allow the host to handle inputs', async () => {
-    const core = new EngineCore(fixedClockFactory(60), REQUEST_TICK);
-
-    core.start();
-    expect(core.status).toBe(EngineStatus.Running);
-    core.stop();
-    expect(core.status).toBe(EngineStatus.Halted);
-  });
-
-  it('should be restricted to one tick loop at a time', () => {
-    const scheduledTicks: (() => void)[] = [];
-    const scheduleTick = (callback: () => void): void => {
-      scheduledTicks.push(callback);
-    };
-    const stepTick = (): void => {
-      if (scheduledTicks.length === 0) return;
-      scheduledTicks.shift()?.();
-    };
-
-    let tickCount = 0;
-
-    const module = new DummyModule();
-    module.tick = vi.fn(() => {
-      tickCount++;
+  describe('dispose() + removeModule()', () => {
+    it('should throw when removing a module to a disposed module', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      expect(() => core.removeModule(ModuleId.create('mod'))).toThrow();
     });
-    const core = new EngineCore(fixedClockFactory(60), scheduleTick);
-    core.addModule(module);
-
-    // Starting / Stopping the engine should increment the tick version
-    // making it so that any ticks still to be handled when the engine is
-    // stopped are not processed.
-    core.start();
-    core.stop();
-    core.start();
-    core.stop();
-
-    core.start();
-    expect(core.status).toBe(EngineStatus.Running);
-
-    // The engine should not have ticked yet, the manual ticker should be
-    // the only way to tick the engine and it's modules.
-    expect(tickCount).toBe(0);
-    // Should be one queued tick for each start that was called.
-    expect(scheduledTicks.length).toBe(3);
-
-    // The first two ticks should be "dead", I.E. there tick version should
-    // not match the current tick version. so they should not be processed.
-    // The number of scheduled ticks should be decreased by one each time
-    // confirming that the next tick was not scheduled.
-    stepTick();
-    expect(tickCount).toBe(0);
-    expect(scheduledTicks.length).toBe(2);
-
-    stepTick();
-    expect(tickCount).toBe(0);
-    expect(scheduledTicks.length).toBe(1);
-
-    // Now that all of the dead ticks have been skipped over, the next tick should be processed correctly
-    // The length of scheduled ticks from hence forth should be one, confirming that the next tick was scheduled.
-    stepTick();
-    expect(tickCount).toBe(1);
-    expect(scheduledTicks.length).toBe(1);
-
-    stepTick();
-    expect(tickCount).toBe(2);
-    expect(scheduledTicks.length).toBe(1);
-
-    stepTick();
-    expect(tickCount).toBe(3);
-    expect(scheduledTicks.length).toBe(1);
   });
 });

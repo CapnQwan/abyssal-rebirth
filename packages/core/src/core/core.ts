@@ -6,12 +6,13 @@ import type { RequestTick } from './_types/requestTick.js';
 import type { EngineModule, ModuleId } from './modules/index.js';
 
 /**
- * The core engine class. This is the heart of the engine.
+ * The core of the engine. This is the heart of the engine where modules are registered and ticked
+ * over every tick of core.
  *
  * This class is responsible for the tick cycle of the engine and enforces that it will only ever
  * have one tick cycle running at a time
  *
- * Responsible for managing the engine lifecycle making sure that all resources that have been freed
+ * It is also responsible for managing the engine lifecycle making sure that all resources that have been freed
  * after the engine has been halted
  */
 export class EngineCore {
@@ -53,13 +54,18 @@ export class EngineCore {
   }
 
   /**
-   * The current status of the engine.
-   * Whether the engine is running, halted, or has been disposed of.
+   * Readonly status of core. Whether it is halted, running or has been disposed of
+   *
+   * In the instance that core has been disposed of. There should be no way to recover it back to a
+   * running or halted state
    */
   public get status(): EngineStatus {
     return this.#status;
   }
 
+  /**
+   * Creates a new array of the current ids off all of the modules registered to core.
+   */
   public get moduleIds(): readonly ModuleId[] {
     return this.#graph.ordered.map((m) => m.id);
   }
@@ -164,6 +170,10 @@ export class EngineCore {
    * Calls dispose on the module if it was found.
    */
   public removeModule(id: ModuleId): void {
+    if (this.#status !== EngineStatus.Halted)
+      throw new Error(
+        `Error removing module ${id}: Module removal is only allowed when the engine is halted.`
+      );
     this.#graph.remove(id)?.dispose();
   }
 }
