@@ -3,9 +3,14 @@
  *
  * This class queues requests, then allows for the requests to be manually stepped through.
  *
- * @todo and some docs and examples about wiring it up with EngineCore
+ * The manual ticker can easily be wired up to core by passing {@link ManualTicker.tickerRequest} as
+ * EngineCores requestTick argument
  *
- * @example
+ * @example Wiring up with EngineCore
+ * ```ts
+ * const ticker = new ManualTicker();
+ * const core = new EngineCore(fixedClockFactory(60), ticker.tickerRequest);
+ * ```
  */
 export class ManualTicker {
   #requested: (() => void) | null = null;
@@ -17,6 +22,13 @@ export class ManualTicker {
    */
   public get hasRequest(): boolean {
     return this.#requested !== null;
+  }
+
+  /**
+   * Creates a new callback for {@link ManualTicker.queuedRequest} where this class is already bound
+   */
+  public get tickerRequest(): (callback: () => void) => void {
+    return this.queueRequest.bind(this);
   }
 
   /**

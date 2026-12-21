@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { fixedClockFactory } from '../../clocks/fixedClock.js';
+import { EngineCore } from '../../core/core.js';
+import { DummyModule } from '../dummyModule.js';
 import { ManualTicker } from '../manualTicker.js';
 
 describe('manualTicker', () => {
@@ -25,8 +28,24 @@ describe('manualTicker', () => {
       ticker.queueRequest(reqA);
       ticker.queueRequest(reqB);
       ticker.step();
-      expect(reqA).toHaveBeenCalledTimes(0);
-      expect(reqB).toHaveBeenCalledTimes(1);
+      expect(reqA).not.toHaveBeenCalled();
+      expect(reqB).toHaveBeenCalled();
+    });
+  });
+
+  describe('tickerRequest', () => {
+    it('should create a callback that can bind requests', () => {
+      const ticker = new ManualTicker();
+      const tickRequest = ticker.tickerRequest;
+      tickRequest(() => {});
+      expect(ticker.hasRequest).toBe(true);
+    });
+
+    it('should create a new callback every time its accessed', () => {
+      const ticker = new ManualTicker();
+      const functionA = ticker.tickerRequest;
+      const functionB = ticker.tickerRequest;
+      expect(functionA).not.toBe(functionB);
     });
   });
 
@@ -139,5 +158,19 @@ describe('manualTicker', () => {
         expect(ticker.hasRequest).toBe(true);
       }
     });
+  });
+
+  it('temp example for wiring up core and manual ticker ', () => {
+    const ticker = new ManualTicker();
+    const core = new EngineCore(fixedClockFactory(60), ticker.tickerRequest);
+    const dummyModule = new DummyModule();
+    dummyModule.tick = vi.fn();
+
+    core.addModule(dummyModule);
+    core.start();
+    expect(ticker.hasRequest).toBe(true);
+
+    for (let i = 0; i < 100; i++) ticker.step();
+    expect(dummyModule.tick).toHaveBeenCalledTimes(100);
   });
 });

@@ -1,8 +1,8 @@
-export { fixedClockFactory } from './clocks/index.js';
-export { EngineCore } from './core.js';
-export { EnginePhase } from './phases.js';
-export { EngineStatus } from './status.js';
+export { fixedClockFactory } from './clocks/fixedClock.js';
+export { EngineCore } from './core/core.js';
+export { EnginePhase } from './core/phases.js';
+export { EngineStatus } from './core/status.js';
 
-export type { RequestTick } from './_types/requestTick.js';
-export type { Clock, ClockView } from './clocks/index.js';
-export type { EngineModule, ModuleId } from './modules/index.js';
+export type { Clock, ClockView } from './clocks/_types/clock.js';
+export type { RequestTick } from './core/_types/requestTick.js';
+export type { EngineModule, ModuleId } from './core/modules/index.js';

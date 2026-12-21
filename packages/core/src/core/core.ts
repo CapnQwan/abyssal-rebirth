@@ -1,8 +1,8 @@
 import { ModuleGraph } from './moduleGraph/moduleGraph.js';
 import { EngineStatus } from './status.js';
 
+import type { Clock, ClockFactory } from '../clocks/_types/clock.js';
 import type { RequestTick } from './_types/requestTick.js';
-import type { Clock, ClockFactory } from './clocks/index.js';
 import type { EngineModule, ModuleId } from './modules/index.js';
 
 /**
@@ -95,30 +95,28 @@ export class EngineCore {
     if (this.#status !== EngineStatus.Running) return;
     if (version !== this.#tickVersion) return;
 
-    try {
-      this.#clock.tick();
-      for (const module of this.#graph.ordered) module.tick();
-    } catch (_) {
-      /** @todo - Add proper error handling with options to retry or abort the tick. */
-    }
+    /**
+     * @todo - Wrap this in a try catch statement. Add proper error handling with options to
+     * retry or abort the tick.
+     */
+    this.#clock.tick();
+    for (const module of this.#graph.ordered) module.tick();
 
     this.#scheduleTick(version);
   }
 
   /**
    * Schedules the next tick, binding it to the requestTick callback.
-   *
-   * @todo - Add proper error handling with options to retry or abort the tick.
    */
   #scheduleTick(version: number): void {
     if (this.#status !== EngineStatus.Running) return;
     if (version !== this.#tickVersion) return;
 
-    try {
-      this.#requestTick(() => this.#tick(version));
-    } catch (_) {
-      /** @todo - Add proper error handling with options to retry or abort the tick. */
-    }
+    /**
+     * @todo - Wrap this in a try catch statement. Add proper error handling with options to
+     * retry or abort the tick.
+     */
+    this.#requestTick(() => this.#tick(version));
   }
 
   /**

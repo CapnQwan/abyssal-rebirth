@@ -20,5 +20,5 @@
 
   "files.eol": "\n",
 
-  "typescript.experimental.useTsgo": true
+  "js/ts.experimental.useTsgo": true
 }

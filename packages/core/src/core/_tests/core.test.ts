@@ -1,39 +1,82 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { fixedClockFactory } from '../clocks/index.js';
+import { fixedClockFactory } from '../../clocks/fixedClock.js';
+import { DummyModule } from '../../testing/dummyModule.js';
+import { ManualTicker } from '../../testing/index.js';
 import { EngineCore } from '../core.js';
 import { EngineStatus } from '../status.js';
-import { DummyModule } from '../testing/dummyModule.js';
 
 import type { RequestTick } from '../_types/requestTick.js';
+
+function createManualCore(): [core: EngineCore, ticker: ManualTicker] {
+  const ticker = new ManualTicker();
+  const core = new EngineCore(fixedClockFactory(60), ticker.tickerRequest);
+  return [core, ticker];
+}
 
 /** @todo - this should be a proper scheduler this version blocks I/O and causes vitest to hang if the engine is not stopped */
 /** @todo - also a manual ticker schedule would be nice to have for testing too */
 const REQUEST_TICK: RequestTick = (callback: () => void) => void Promise.resolve().then(callback);
 
 describe('core', () => {
-  // constructor()
+  describe('construction', () => {
+    it('should be halted right after creation', () => {
+      const [core] = createManualCore();
+      expect(core.status).toBe(EngineStatus.Halted);
+    });
+  });
 
-  // status
+  describe('status', () => {
+    it.todo('todo implement tests');
+  });
 
-  // moduleIds
+  describe('moduleIds', () => {
+    it.todo('todo implement tests');
+  });
 
-  // start()
+  describe('start()', () => {
+    it.todo('todo implement tests');
+  });
 
-  // stop()
+  describe('stop()', () => {
+    it.todo('todo implement tests');
+  });
 
-  // dispose()
+  describe('dispose()', () => {
+    it.todo('todo implement tests');
+  });
 
-  // addModule()
+  describe('addModule()', () => {
+    it.todo('todo implement tests');
+  });
 
-  // removeModule()
+  describe('removeModule()', () => {
+    it.todo('todo implement tests');
+  });
 
-  // start() + status
-  // start() + moduleIds
-  // start() + stop()
-  // start() + dispose()
-  // start() + addModule()
-  // start() + removeModule()
+  describe('start() + status', () => {
+    it.todo('todo implement tests');
+  });
+
+  describe('start() + moduleIds', () => {
+    it.todo('todo implement tests');
+  });
+
+  describe('start() + stop()', () => {
+    it.todo('todo implement tests');
+  });
+
+  describe('start() + dispose()', () => {
+    it.todo('todo implement tests');
+  });
+
+  describe('start() + addModule()', () => {
+    it.todo('todo implement tests');
+  });
+
+  describe('start() + removeModule()', () => {
+    it.todo('todo implement tests');
+  });
 
   it('should register a module', () => {
     const module = new DummyModule();
@@ -58,6 +101,7 @@ describe('core', () => {
 
   it('should tick the engine', async () => {
     const ticks = 1000;
+    let tickCount = 0;
 
     const module = new DummyModule();
     const core = new EngineCore(fixedClockFactory(60), REQUEST_TICK);
@@ -65,8 +109,8 @@ describe('core', () => {
 
     await new Promise((resolve) => {
       module.tick = vi.fn(() => {
-        module.tickCount++;
-        if (module.tickCount === ticks) {
+        tickCount++;
+        if (tickCount === ticks) {
           resolve(true);
           core.stop();
         }
@@ -74,9 +118,9 @@ describe('core', () => {
       core.start();
     });
 
-    expect(module.tickCount).toBe(ticks);
+    expect(tickCount).toBe(ticks);
     expect(core.status).toBe(EngineStatus.Halted);
-  }, 10000);
+  });
 
   it('should allow the host to handle inputs', async () => {
     const core = new EngineCore(fixedClockFactory(60), REQUEST_TICK);
