@@ -4,10 +4,10 @@ import { fixedClockFactory } from '../../clocks/fixedClock.js';
 import { DummyModule } from '../../testing/dummyModule.js';
 import { ManualTicker } from '../../testing/index.js';
 import { EngineCore } from '../core.js';
-import { ModuleId } from '../modules/index.js';
+import { ModuleId } from '../modules/moduleId/index.js';
 import { EngineStatus } from '../status.js';
 
-import type { EngineModule } from '../modules/_types/module.js';
+import type { EngineModule } from '../modules/module.types.js';
 
 const MODULE_NAMES = ['module_a', 'module_b', 'module_c', 'module_d', 'module_e', 'module_f'];
 const MODULE_IDS = MODULE_NAMES.map(ModuleId.create);

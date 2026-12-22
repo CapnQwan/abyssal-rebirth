@@ -6,7 +6,7 @@
  * The manual ticker can easily be wired up to core by passing {@link ManualTicker.tickerRequest} as
  * EngineCores requestTick argument
  *
- * @example Wiring up with EngineCore
+ * @example <caption>Wiring up with EngineCore</caption>
  * ```ts
  * const ticker = new ManualTicker();
  * const core = new EngineCore(fixedClockFactory(60), ticker.tickerRequest);

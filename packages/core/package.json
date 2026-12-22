@@ -11,9 +11,13 @@
   "exports": {
     ".": {
       "@abyssal-rebirth/source": "./src/index.ts",
-      "testing": "./src/testing/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./testing": {
+      "@abyssal-rebirth/source": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
     }
   },
   "files": [
@@ -30,12 +34,12 @@
     "access": "public"
   },
   "peerDependencies": {
+    "@cult-frog/types": "^1.0.1",
     "@abyssal-rebirth/shared": "^0.0.0"
   },
   "devDependencies": {
     "@cult-frog/types": "^1.0.1",
     "@cult-frog/math": "^0.1.0",
-    "@cult-frog/random": "^0.1.0",
     "@abyssal-rebirth/shared": "workspace:*"
   }
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { DummyModule } from '../../../testing/dummyModule.js';
-import { ModuleId } from '../../modules/index.js';
+import { ModuleId } from '../../modules/moduleId/index.js';
 import { ModuleGraph } from '../moduleGraph.js';
 
-import type { EngineModule } from '../../modules/index.js';
+import type { EngineModule } from '../../modules/module.types.js';
 
 const MODULE_NAMES = ['module_a', 'module_b', 'module_c', 'module_d', 'module_e', 'module_f'];
 const MODULE_IDS = MODULE_NAMES.map(ModuleId.create);

@@ -3,7 +3,8 @@ import { EngineStatus } from './status.js';
 
 import type { Clock, ClockFactory } from '../clocks/_types/clock.js';
 import type { RequestTick } from './_types/requestTick.js';
-import type { EngineModule, ModuleId } from './modules/index.js';
+import type { EngineModule } from './modules/module.types.js';
+import type { ModuleId } from './modules/moduleId/index.js';
 
 /**
  * The core of the engine. This is the heart of the engine where modules are registered and ticked

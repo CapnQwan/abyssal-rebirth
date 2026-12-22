@@ -1,4 +1,4 @@
-import type { ModuleId } from './_types/moduleId.js';
+import type { ModuleId } from './moduleId.types.js';
 
 /**
  * Create a new branded module id.

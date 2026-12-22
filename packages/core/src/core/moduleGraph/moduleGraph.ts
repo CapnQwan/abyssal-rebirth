@@ -1,4 +1,5 @@
-import type { EngineModule, ModuleId } from '../modules/index.js';
+import type { EngineModule } from '../modules/module.types.js';
+import type { ModuleId } from '../modules/moduleId/moduleId.types.js';
 
 /**
  * The ModuleGraph for the engine.
