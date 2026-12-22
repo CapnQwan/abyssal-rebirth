@@ -127,6 +127,28 @@ describe('core', () => {
       core.dispose();
       expect(core.status).toBe(EngineStatus.Disposed);
     });
+
+    it('should remove all modules registered to the engine', () => {
+      const [core] = createManualCore();
+      MODULES.forEach((mod) => {
+        core.addModule(mod);
+      });
+      core.dispose();
+      expect(core.moduleIds).toHaveLength(0);
+    });
+
+    it('should call dispose on all modules that were registered to core', () => {
+      const [core] = createManualCore();
+      const modules = MODULE_IDS.map((id) => createDummyModule(id));
+      modules.forEach((mod) => {
+        mod.dispose = vi.fn();
+        core.addModule(mod);
+      });
+      core.dispose();
+      modules.forEach((mod) => {
+        expect(mod.dispose).toHaveBeenCalled();
+      });
+    });
   });
 
   describe('addModule()', () => {
@@ -195,7 +217,22 @@ describe('core', () => {
   });
 
   describe('start() + stop()', () => {
-    it.todo('should prevent multiple tick loops from being started');
+    it('should prevent multiple tick loops from being started', () => {
+      const startStopCount = 100;
+      const ticks = 100;
+      const [core, ticker] = createManualCore();
+      const module = createDummyModule(ModuleId.create('module'));
+      module.tick = vi.fn();
+      core.addModule(module);
+
+      for (let i = 0; i < startStopCount; i++) {
+        core.start();
+        core.stop();
+      }
+      core.start();
+      for (let i = 0; i < ticks; i++) ticker.step();
+      expect(module.tick).toHaveBeenCalledTimes(ticks);
+    });
   });
 
   describe('start() + dispose()', () => {
