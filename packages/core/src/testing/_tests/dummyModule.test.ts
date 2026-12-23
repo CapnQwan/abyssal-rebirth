@@ -7,9 +7,5 @@ describe('dummyModule', () => {
     it('should have the id "dummy" after construction', () => {
       expect(new DummyModule().id).toBe('dummy');
     });
-
-    it('should have an empty requires array after construction', () => {
-      expect(new DummyModule().requires).toHaveLength(0);
-    });
   });
 });

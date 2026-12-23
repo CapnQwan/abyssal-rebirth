@@ -24,14 +24,6 @@ export interface EngineModule {
   id: ModuleId;
 
   /**
-   * The ids of the modules that this module requires to run.
-   *
-   * If the module accesses another module, then that module should be added to the requires field
-   * of the module that imports it
-   */
-  requires: ModuleId[];
-
-  /**
    * The main entry point for modules.
    *
    * Called every frame so that the module is able to run it's main logic.

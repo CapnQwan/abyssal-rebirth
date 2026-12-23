@@ -28,7 +28,6 @@ import type { EngineModule } from '../core/modules/module.types.js';
  */
 export class DummyModule implements EngineModule {
   public id = ModuleId.create('dummy');
-  public requires: ModuleId[] = [];
   public tick = (): void => {};
   public dispose = (): void => {};
 }

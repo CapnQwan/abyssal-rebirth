@@ -16,8 +16,10 @@ import type { ModuleId } from './modules/moduleId/index.js';
  * It is also responsible for managing the engine lifecycle making sure that all resources that have
  * been freed after the engine has been disposed of.
  *
- * Currently there is no error handling for the tick cycle. So when working with core it is
- * recommended that the request tick that is injected to core handles errors.
+ * There is currently no proper contract for engine recovery or error handling for any errors that
+ * occur during the modules logic. If a module throws during it's tick then the engine will dispose
+ * of it's self freeing all resources and setting it's status to {@link EngineStatus.Disposed} and
+ * it will propagate the error up to the caller so consumers know exactly what happened.
  */
 export class EngineCore {
   /**
@@ -117,10 +119,11 @@ export class EngineCore {
    *
    * Schedules the next tick to be run
    *
-   * There is currently no error handling whilst ticking the modules. So if a module does fail then
-   * the engine will not schedule it's next tick and will be halted. Any errors will be propagated
-   * to the caller
+   * There is currently no proper contract for handling errors that occur during the modules tick
+   * sequence. If a module is to throw then the engine will not schedule it's next tick and will
+   * instead call dispose clearing the engine of any resources.
    *
+   * @throws If a module tick fails, with the original error as 'cause'
    * @param version the current version of the tick loop. Used to prevent multiple tick loops from
    * starting.
    */
@@ -128,12 +131,24 @@ export class EngineCore {
     if (this.#status !== EngineStatus.Running) return;
     if (version !== this.#tickVersion) return;
 
-    /**
-     * @todo - Wrap this in a try catch statement. Add proper error handling with options to
-     * retry or abort the tick.
-     */
     this.#clock.tick();
-    for (const module of this.#graph.ordered) module.tick();
+    for (const module of this.#graph.ordered) {
+      /**
+       * @todo - Add a proper error handling contract so that if the engine throws the consumer can
+       * either use this contract for debugging potentially in development builds. Or they can use it
+       * to attempt to rectify the issue and rebuild the engine and keep it running
+       */
+      try {
+        module.tick();
+      } catch (error) {
+        try {
+          this.dispose();
+        } catch (disposeError) {
+          throw new AggregateError([error, disposeError]);
+        }
+        throw new Error(`Error occurred ticking module ${module.id}`, { cause: error });
+      }
+    }
 
     this.#scheduleTick(version);
   }
@@ -156,9 +171,10 @@ export class EngineCore {
     if (version !== this.#tickVersion) return;
 
     /**
-     * @todo - Wrap this in a try catch statement. Add proper error handling with some sort of
-     * contract for handling failures which allows the consumer to keep the engine running even in
-     * the face of an error
+     * @todo - Should this be wrapped in a try catch block too? Since #requestTick is passed in via
+     * DI should we expect that it can't throw or should we add an additional layer to be extra
+     * safe? If the latter then setting up the contract mentioned in {@link EngineCore.#tick} to run
+     * during this try catch block too would probably be a good idea too
      */
     this.#requestTick(() => this.#tick(version));
   }
@@ -183,11 +199,33 @@ export class EngineCore {
    * Removes all modules from core and calls dispose on all of them freeing there resources.
    *
    * If core has already been disposed of then this will do nothing
+   *
+   * If one or more modules throw during there disposal. Then this will throw an
+   * {@link AggregateError} containing all of the modules that threw. The modules will still be
+   * removed from this class and the status of core will still be set to {@link EngineStatus.Disposed}.
+   *
+   * @throws If any modules disposal fails with all individual errors collected into a
+   * {@link AggregateError}
    */
   public dispose(): void {
     if (this.#status === EngineStatus.Disposed) return;
     this.#status = EngineStatus.Disposed;
-    for (const id of this.moduleIds) this.#graph.remove(id)?.dispose();
+    const errors: unknown[] = [];
+
+    for (const id of this.moduleIds) {
+      try {
+        this.#graph.remove(id)?.dispose();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+
+    if (errors.length > 0) {
+      throw new AggregateError(
+        errors,
+        `Error disposing of engine: ${errors.length} modules failed to dispose properly`
+      );
+    }
   }
 
   /**
@@ -221,6 +259,13 @@ export class EngineCore {
    * disposed of. If core is currently running make sure you call {@link EngineCore.stop} before
    * removing modules.
    *
+   * If the module that is being removed throws an error whilst it is being disposed of. Then core
+   * will dispose of it's self. And the error will be propagated up to the caller.
+   *
+   * If any other modules then throw during disposal then the errors are propagated as a
+   * {@link AggregateError} instead
+   *
+   * @throws If the modules disposal fails, with the original error as 'cause'
    * @throws if the engine is not halted.
    */
   public removeModule(id: ModuleId): void {
@@ -228,6 +273,15 @@ export class EngineCore {
       throw new Error(
         `Error removing module ${id}: Module removal is only allowed when the engine is halted.`
       );
-    this.#graph.remove(id)?.dispose();
+    try {
+      this.#graph.remove(id)?.dispose();
+    } catch (error) {
+      try {
+        this.dispose();
+      } catch (disposeError) {
+        throw new AggregateError([error, disposeError]);
+      }
+      throw new Error(`Error disposing of module ${id}`, { cause: error });
+    }
   }
 }

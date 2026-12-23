@@ -34,12 +34,10 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@cult-frog/types": "^1.0.1",
-    "@abyssal-rebirth/shared": "^0.0.0"
+    "@cult-frog/types": "^1.0.1"
   },
   "devDependencies": {
     "@cult-frog/types": "^1.0.1",
-    "@cult-frog/math": "^0.1.0",
-    "@abyssal-rebirth/shared": "workspace:*"
+    "@cult-frog/math": "^0.1.0"
   }
 }
