@@ -3,20 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { fixedClockFactory } from '../../clocks/fixedClock.js';
 import { DummyModule } from '../../testing/dummyModule.js';
 import { ManualTicker } from '../../testing/index.js';
-import { EngineCore } from '../core.js';
+import { EngineCore } from '../engineCore.js';
+import { EngineCoreError } from '../engineCoreErrors.js';
+import { ModuleGraphError } from '../moduleGraph/moduleGraphErrors.js';
 import { ModuleId } from '../modules/moduleId/index.js';
 import { EngineStatus } from '../status.js';
 
 import type { EngineModule } from '../modules/module.types.js';
-
-const DUMMY_MODULE_ERROR_MESSAGE = 'dummy module error';
-
-const ERROR_STARTING_ENGINE_REGEX = /^Error starting engine/i;
-const ERROR_REGISTERING_MODULE_REGEX = /^Error registering module/i;
-const ERROR_REMOVING_MODULE_REGEX = /^Error removing module/i;
-const ERROR_DISPOSING_OF_MODULE_REGEX = /^Error disposing of module/i;
-const ERROR_DUPLICATE_MODULE_REGEX = /^Module with id (.+?) already exists.$/;
-const ERROR_TICKING_MODULE = /^Error occurred ticking module/i;
 
 const MODULE_NAMES = ['module_a', 'module_b', 'module_c', 'module_d', 'module_e', 'module_f'];
 const MODULE_IDS = MODULE_NAMES.map(ModuleId.create);
@@ -28,17 +21,7 @@ function createDummyModule(id: ModuleId): DummyModule {
   return module;
 }
 
-function createModuleError(): Error {
-  return new Error(DUMMY_MODULE_ERROR_MESSAGE);
-}
-
-function createTickError(id: ModuleId): Error {
-  return new Error(`Error occurred ticking module ${id}`, { cause: createModuleError() });
-}
-
-function createDisposeError(id: ModuleId): Error {
-  return new Error(`Error disposing of module ${id}`, { cause: createModuleError() });
-}
+const createModuleError = (): Error => new Error('dummy module error');
 
 function createManualCore(): [core: EngineCore, ticker: ManualTicker] {
   const ticker = new ManualTicker();
@@ -49,6 +32,22 @@ function createManualCore(): [core: EngineCore, ticker: ManualTicker] {
 const ERROR_CALLBACK = (): void => {
   throw createModuleError();
 };
+
+function createRequestQueue(): [
+  queueRequest: (callback: () => void) => void,
+  step: () => void,
+  length: () => number,
+] {
+  const queue: (() => void)[] = [];
+  const queueRequest = (callback: () => void): void => {
+    queue.push(callback);
+  };
+  const step = (): void => {
+    queue.shift()?.();
+  };
+  const length = (): number => queue.length;
+  return [queueRequest, step, length];
+}
 
 describe('core', () => {
   describe('construction', () => {
@@ -61,6 +60,12 @@ describe('core', () => {
     it('should have no modules right after construction', () => {
       const [core] = createManualCore();
       expect(core.moduleIds).toHaveLength(0);
+      core.dispose();
+    });
+
+    it('should start with a fresh clock', () => {
+      const [core] = createManualCore();
+      expect(core.clock.elapsedTime).toBe(0);
       core.dispose();
     });
   });
@@ -99,7 +104,9 @@ describe('core', () => {
     it('should throw if core has been disposed of', () => {
       const [core] = createManualCore();
       core.dispose();
-      expect(() => core.start()).toThrow(ERROR_STARTING_ENGINE_REGEX);
+      expect(() => core.start()).toThrow(
+        new EngineCoreError({ kind: 'disposedCore', source: 'start' })
+      );
     });
 
     it('should schedule a tick', () => {
@@ -122,6 +129,23 @@ describe('core', () => {
       for (let i = 0; i < ticks; i++) ticker.step();
       expect(module.tick).toHaveBeenCalledTimes(ticks);
     });
+
+    it('should tick all of the modules in order', () => {
+      const [core, ticker] = createManualCore();
+      const tickedModules: ModuleId[] = [];
+      MODULES.forEach((mod) => {
+        mod.tick = (): void => {
+          tickedModules.push(mod.id);
+        };
+        core.addModule(mod);
+      });
+
+      core.start();
+      ticker.step();
+      core.moduleIds.forEach((id, index) => {
+        expect(id).toBe(tickedModules[index]);
+      });
+    });
   });
 
   describe('stop()', () => {
@@ -143,6 +167,18 @@ describe('core', () => {
       core.stop();
       ticker.step();
       expect(module.tick).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('tick()', () => {
+    it('should increase the clocks elapsed time every tick', () => {
+      const ticks = 100;
+      const [core, ticker] = createManualCore();
+      core.start();
+      for (let i = 0; i < ticks; i++) {
+        expect(core.clock.elapsedTime).toBeCloseTo(core.clock.deltaTimeMs * i);
+        ticker.step();
+      }
     });
   });
 
@@ -175,15 +211,17 @@ describe('core', () => {
       });
     });
 
-    it('should throw an aggregate error if a module throws during disposal', () => {
+    it('should throw an error if a module throws during disposal', () => {
       const [core] = createManualCore();
       const modules = MODULE_IDS.map((id) => createDummyModule(id));
       modules.forEach((mod) => {
         mod.dispose = ERROR_CALLBACK;
         core.addModule(mod);
       });
+      const errors = modules.map(() => createModuleError());
+      const errorMessage = `Error disposing of engine: ${errors.length} modules failed to dispose properly`;
 
-      expect(() => core.dispose()).toThrow(AggregateError);
+      expect(() => core.dispose()).toThrow(new AggregateError(errors, errorMessage));
     });
 
     it('should still remove the modules from core if an error was thrown during modules disposal', () => {
@@ -196,21 +234,6 @@ describe('core', () => {
 
       expect(() => core.dispose()).toThrow(AggregateError);
       expect(core.moduleIds).toHaveLength(0);
-    });
-
-    it('should have a separate error for each error that was thrown in the aggregate error', () => {
-      const [core] = createManualCore();
-      const modules = MODULE_IDS.map((id) => createDummyModule(id));
-      modules.forEach((mod) => {
-        mod.dispose = ERROR_CALLBACK;
-        core.addModule(mod);
-      });
-
-      try {
-        core.dispose();
-      } catch (error) {
-        expect((error as AggregateError).errors.length).toBe(MODULE_IDS.length);
-      }
     });
   });
 
@@ -233,10 +256,29 @@ describe('core', () => {
 
       core.addModule(createDummyModule(modId));
       duplicateModules.forEach((mod) => {
-        expect(() => core.addModule(mod)).toThrow(ERROR_DUPLICATE_MODULE_REGEX);
+        expect(() => core.addModule(mod)).toThrow(
+          new ModuleGraphError({ kind: 'duplicateModule', id: mod.id })
+        );
       });
       expect(core.moduleIds).toHaveLength(1);
       core.dispose();
+    });
+
+    it('should throw when called whilst modules are being ticked', () => {
+      const [core, ticker] = createManualCore();
+      const module = createDummyModule(ModuleId.create('module_a'));
+      module.tick = (): void => {
+        core.stop();
+        expect(() => core.addModule(createDummyModule(ModuleId.create('module_b')))).toThrow(
+          new EngineCoreError({ kind: 'processingTick', source: 'addModule' })
+        );
+        core.start();
+      };
+      core.addModule(module);
+      const fn = vi.spyOn(module, 'tick');
+      core.start();
+      ticker.step();
+      expect(fn).toHaveBeenCalled();
     });
   });
 
@@ -283,7 +325,11 @@ describe('core', () => {
       const module = createDummyModule(ModuleId.create('module'));
       module.dispose = ERROR_CALLBACK;
       core.addModule(module);
-      expect(() => core.removeModule(module.id)).toThrow(ERROR_DISPOSING_OF_MODULE_REGEX);
+      expect(() => core.removeModule(module.id)).toThrow(
+        new EngineCoreError({ kind: 'moduleDisposal', id: module.id }, undefined, {
+          cause: createModuleError(),
+        })
+      );
     });
 
     it('should propagate a aggregate error if both the removal failed and the following engine disposal fails too', () => {
@@ -294,12 +340,18 @@ describe('core', () => {
       core.addModule(module);
 
       const modules = MODULE_IDS.map((id) => createDummyModule(id));
-      const errors = modules.forEach((mod) => {
+      modules.forEach((mod) => {
         mod.dispose = ERROR_CALLBACK;
         core.addModule(mod);
       });
 
-      expect(() => core.removeModule(module.id)).toThrow(AggregateError);
+      const cleanupErrors = modules.map(() => createModuleError());
+
+      expect(() => core.removeModule(module.id)).toThrow(
+        new EngineCoreError({ kind: 'moduleDisposal', id: module.id }, cleanupErrors, {
+          cause: createModuleError(),
+        })
+      );
     });
 
     it('should still remove the module if the modules dispose threw', () => {
@@ -316,13 +368,56 @@ describe('core', () => {
         expect(core.moduleIds).not.toContain(mod.id);
       });
     });
+
+    it('should throw when called whilst modules are being ticked', () => {
+      const [core, ticker] = createManualCore();
+      const module = createDummyModule(ModuleId.create('module_a'));
+      module.tick = (): void => {
+        core.stop();
+        expect(() => core.removeModule(ModuleId.create('module_b'))).toThrow(
+          new EngineCoreError({ kind: 'processingTick', source: 'removeModule' })
+        );
+        core.start();
+      };
+      core.addModule(module);
+      const fn = vi.spyOn(module, 'tick');
+      core.start();
+      ticker.step();
+      expect(fn).toHaveBeenCalled();
+    });
+  });
+
+  describe('start() + start()', () => {
+    it('should not throw when calling start on an already running engine', () => {
+      const [core] = createManualCore();
+      core.start();
+      expect(() => core.start()).not.toThrow();
+    });
+
+    it('should still be running if you call start on an already running engine', () => {
+      const [core] = createManualCore();
+      core.start();
+      core.start();
+      expect(core.status).toBe(EngineStatus.Running);
+    });
+
+    it('should not start a new tick cycle', () => {
+      const [queueRequest, , length] = createRequestQueue();
+      const core = new EngineCore(fixedClockFactory(60), queueRequest);
+
+      for (let i = 0; i < 10; i++) {
+        core.start();
+        expect(length()).toBe(1);
+      }
+    });
   });
 
   describe('start() + stop()', () => {
     it('should prevent multiple tick loops from being started', () => {
       const startStopCount = 100;
-      const ticks = 100;
-      const [core, ticker] = createManualCore();
+      const ticks = startStopCount;
+      const [queueRequest, step] = createRequestQueue();
+      const core = new EngineCore(fixedClockFactory(60), queueRequest);
       const module = createDummyModule(ModuleId.create('module'));
       module.tick = vi.fn();
       core.addModule(module);
@@ -332,8 +427,20 @@ describe('core', () => {
         core.stop();
       }
       core.start();
-      for (let i = 0; i < ticks; i++) ticker.step();
-      expect(module.tick).toHaveBeenCalledTimes(ticks);
+      for (let i = 0; i < ticks; i++) step();
+      expect(module.tick).not.toHaveBeenCalled();
+      step();
+      expect(module.tick).toHaveBeenCalled();
+    });
+
+    it('should reset the clock', () => {
+      const [core, ticker] = createManualCore();
+      core.start();
+      for (let i = 0; i < 100; i++) ticker.step();
+      expect(core.clock.elapsedTime).not.toBe(0);
+      core.stop();
+      core.start();
+      expect(core.clock.elapsedTime).toBe(0);
     });
   });
 
@@ -353,7 +460,9 @@ describe('core', () => {
     it('should throw if starting a core that has been disposed of', () => {
       const [core] = createManualCore();
       core.dispose();
-      expect(() => core.start()).toThrow(ERROR_STARTING_ENGINE_REGEX);
+      expect(() => core.start()).toThrow(
+        new EngineCoreError({ kind: 'disposedCore', source: 'start' })
+      );
     });
   });
 
@@ -371,7 +480,7 @@ describe('core', () => {
       const [core] = createManualCore();
       core.start();
       expect(() => core.addModule(createDummyModule(ModuleId.create('mod')))).toThrow(
-        ERROR_REGISTERING_MODULE_REGEX
+        new EngineCoreError({ kind: 'runningCore', source: 'addModule' })
       );
     });
   });
@@ -381,7 +490,7 @@ describe('core', () => {
       const [core] = createManualCore();
       core.dispose();
       expect(() => core.addModule(createDummyModule(ModuleId.create('mod')))).toThrow(
-        ERROR_REGISTERING_MODULE_REGEX
+        new EngineCoreError({ kind: 'disposedCore', source: 'addModule' })
       );
     });
   });
@@ -390,7 +499,9 @@ describe('core', () => {
     it('should throw when removing a module to a running engine', () => {
       const [core] = createManualCore();
       core.start();
-      expect(() => core.removeModule(ModuleId.create('mod'))).toThrow(ERROR_REMOVING_MODULE_REGEX);
+      expect(() => core.removeModule(ModuleId.create('mod'))).toThrow(
+        new EngineCoreError({ kind: 'runningCore', source: 'removeModule' })
+      );
     });
   });
 
@@ -398,46 +509,81 @@ describe('core', () => {
     it('should throw when removing a module to a disposed module', () => {
       const [core] = createManualCore();
       core.dispose();
-      expect(() => core.removeModule(ModuleId.create('mod'))).toThrow(ERROR_REMOVING_MODULE_REGEX);
+      expect(() => core.removeModule(ModuleId.create('mod'))).toThrow(
+        new EngineCoreError({ kind: 'disposedCore', source: 'removeModule' })
+      );
     });
   });
 
-  function createCoreWithThrowingModule(): [core: EngineCore, ticker: ManualTicker] {
+  describe('dispose() + dispose()', () => {
+    it('should not throw when calling dispose on an already disposed module', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      expect(() => core.dispose()).not.toThrow();
+    });
+
+    it('should still be in a disposed state when dispose has been called multiple times', () => {
+      const [core] = createManualCore();
+      core.dispose();
+      core.dispose();
+      expect(core.status).toBe(EngineStatus.Disposed);
+    });
+  });
+
+  function createCoreWithThrowingModule(): [
+    core: EngineCore,
+    ticker: ManualTicker,
+    module: DummyModule,
+  ] {
     const [core, ticker] = createManualCore();
     const module = createDummyModule(ModuleId.create('module'));
-    module.tick = (): void => {
-      throw new Error(DUMMY_MODULE_ERROR_MESSAGE);
-    };
+    module.tick = ERROR_CALLBACK;
     core.addModule(module);
-    return [core, ticker];
+    return [core, ticker, module];
   }
 
   describe('Module error handling', () => {
     it('should propagate errors caused by module.tick() up to the caller', () => {
-      const [core, ticker] = createCoreWithThrowingModule();
+      const [core, ticker, module] = createCoreWithThrowingModule();
       core.start();
-      expect(() => ticker.step()).toThrow(ERROR_TICKING_MODULE);
+      expect(() => ticker.step()).toThrow(
+        new EngineCoreError({ kind: 'moduleTick', id: module.id }, undefined, {
+          cause: createModuleError(),
+        })
+      );
     });
 
     it('should call dispose on its self if a module throws during its tick', () => {
-      const [core, ticker] = createCoreWithThrowingModule();
+      const [core, ticker, module] = createCoreWithThrowingModule();
       const dispose = vi.spyOn(core, 'dispose');
       core.start();
-      expect(() => ticker.step()).toThrow(ERROR_TICKING_MODULE);
+      expect(() => ticker.step()).toThrow(
+        new EngineCoreError({ kind: 'moduleTick', id: module.id }, undefined, {
+          cause: createModuleError(),
+        })
+      );
       expect(dispose).toHaveBeenCalled();
     });
 
     it('should leave the engine in an unrecoverable state if a module throws during tick', () => {
-      const [core, ticker] = createCoreWithThrowingModule();
+      const [core, ticker, module] = createCoreWithThrowingModule();
       core.start();
-      expect(() => ticker.step()).toThrow(ERROR_TICKING_MODULE);
+      expect(() => ticker.step()).toThrow(
+        new EngineCoreError({ kind: 'moduleTick', id: module.id }, undefined, {
+          cause: createModuleError(),
+        })
+      );
       expect(core.status).toBe(EngineStatus.Disposed);
     });
 
     it('Should not queue another tick to be processed after a module throws during tick', () => {
-      const [core, ticker] = createCoreWithThrowingModule();
+      const [core, ticker, module] = createCoreWithThrowingModule();
       core.start();
-      expect(() => ticker.step()).toThrow(ERROR_TICKING_MODULE);
+      expect(() => ticker.step()).toThrow(
+        new EngineCoreError({ kind: 'moduleTick', id: module.id }, undefined, {
+          cause: createModuleError(),
+        })
+      );
       expect(ticker.hasRequest).toBe(false);
     });
   });

@@ -1,7 +1,8 @@
+import { EngineCoreError } from './engineCoreErrors.js';
 import { ModuleGraph } from './moduleGraph/moduleGraph.js';
 import { EngineStatus } from './status.js';
 
-import type { Clock, ClockFactory } from '../clocks/_types/clock.js';
+import type { Clock, ClockFactory, ClockView } from '../clocks/_types/clock.js';
 import type { RequestTick } from './_types/requestTick.js';
 import type { EngineModule } from './modules/module.types.js';
 import type { ModuleId } from './modules/moduleId/index.js';
@@ -48,6 +49,10 @@ export class EngineCore {
    * Used to prevent multiple tick cycles from running simultaneously.
    */
   #tickVersion = 0;
+  /**
+   *
+   */
+  #isTickingModules = false;
 
   /**
    * The clock for the engine.
@@ -84,6 +89,13 @@ export class EngineCore {
   }
 
   /**
+   * A readonly view of the engines clock
+   */
+  public get clock(): ClockView {
+    return this.#clock;
+  }
+
+  /**
    * Starts core starting a new tick cycle.
    * Returning silently if the engine is already running.
    *
@@ -96,11 +108,11 @@ export class EngineCore {
    * dunno if this is the best idea or not. But for now it's fine and can be addressed later.
    * if required.
    *
-   * @throws {Error} If the engine has been disposed of.
+   * @throws {EngineCoreError} 'disposedCore': called start on a core that has been disposed of.
    */
   public start(): void {
     if (this.#status === EngineStatus.Disposed)
-      throw new Error(`Error starting engine: Engine has been disposed of.`);
+      throw new EngineCoreError({ kind: 'disposedCore', source: 'start' });
     if (this.#status === EngineStatus.Running) return;
     this.#status = EngineStatus.Running;
     this.#tickVersion++;
@@ -123,15 +135,16 @@ export class EngineCore {
    * sequence. If a module is to throw then the engine will not schedule it's next tick and will
    * instead call dispose clearing the engine of any resources.
    *
-   * @throws If a module tick fails, with the original error as 'cause'
    * @param version the current version of the tick loop. Used to prevent multiple tick loops from
    * starting.
+   * @throws {EngineCoreError} 'moduleTick': module threw an error whilst being ticked
    */
   #tick(version: number): void {
     if (this.#status !== EngineStatus.Running) return;
     if (version !== this.#tickVersion) return;
 
     this.#clock.tick();
+    this.#isTickingModules = true;
     for (const module of this.#graph.ordered) {
       /**
        * @todo - Add a proper error handling contract so that if the engine throws the consumer can
@@ -140,15 +153,13 @@ export class EngineCore {
        */
       try {
         module.tick();
-      } catch (error) {
-        try {
-          this.dispose();
-        } catch (disposeError) {
-          throw new AggregateError([error, disposeError]);
-        }
-        throw new Error(`Error occurred ticking module ${module.id}`, { cause: error });
+      } catch (tickError) {
+        throw new EngineCoreError({ kind: 'moduleTick', id: module.id }, this.#attemptDisposal(), {
+          cause: tickError,
+        });
       }
     }
+    this.#isTickingModules = false;
 
     this.#scheduleTick(version);
   }
@@ -204,8 +215,7 @@ export class EngineCore {
    * {@link AggregateError} containing all of the modules that threw. The modules will still be
    * removed from this class and the status of core will still be set to {@link EngineStatus.Disposed}.
    *
-   * @throws If any modules disposal fails with all individual errors collected into a
-   * {@link AggregateError}
+   * @throws {AggregateError} with all modules that threw whilst being disposed
    */
   public dispose(): void {
     if (this.#status === EngineStatus.Disposed) return;
@@ -229,6 +239,22 @@ export class EngineCore {
   }
 
   /**
+   * Attempts to dispose of all engine resources returning undefined if it ran successfully. Or
+   * returning an array of errors that were produced during the disposal request.
+   *
+   * @returns undefined if no errors were encountered or an array of errors that were encountered
+   */
+  #attemptDisposal(): undefined | unknown[] {
+    try {
+      this.dispose();
+      return undefined;
+    } catch (error) {
+      if (error instanceof AggregateError) return error.errors;
+      return [error];
+    }
+  }
+
+  /**
    * Register a module to the engine.
    *
    * It is forbidden to add a module from an actively running core or a core that has been
@@ -238,14 +264,18 @@ export class EngineCore {
    * @todo - The module graph currently does not sort the modules based on their dependencies. so
    * modules are just registered in the order they are added.
    *
-   * @throws {Error} If the engine is not halted.
-   * @throws {Error} If a module with the same id already exists.
+   * @throws {EngineCoreError} 'disposedCore': a module was added to a disposed core.
+   * @throws {EngineCoreError} 'runningCore': a module was added whilst core was running.
+   * @throws {EngineCoreError} 'processingTick': a module was added whilst core was ticking modules.
+   * @throws {ModuleGraphError} 'duplicateModule': a duplicate module was added to core.
    */
   public addModule(module: EngineModule): void {
-    if (this.#status !== EngineStatus.Halted)
-      throw new Error(
-        `Error registering module ${module.id}: Module registration is only allowed when the engine is halted.`
-      );
+    if (this.#status === EngineStatus.Disposed)
+      throw new EngineCoreError({ kind: 'disposedCore', source: 'addModule' });
+    if (this.#status === EngineStatus.Running)
+      throw new EngineCoreError({ kind: 'runningCore', source: 'addModule' });
+    if (this.#isTickingModules)
+      throw new EngineCoreError({ kind: 'processingTick', source: 'addModule' });
     this.#graph.add(module);
   }
 
@@ -265,23 +295,24 @@ export class EngineCore {
    * If any other modules then throw during disposal then the errors are propagated as a
    * {@link AggregateError} instead
    *
-   * @throws If the modules disposal fails, with the original error as 'cause'
-   * @throws if the engine is not halted.
+   * @throws {EngineCoreError} 'disposedCore' a module was removed on a disposed core.
+   * @throws {EngineCoreError} 'runningCore' a module was removed from a running core.
+   * @throws {EngineCoreError} 'processingTick': a module was removed whilst core was ticking modules.
+   * @throws {EngineCoreError} 'moduleDisposal' a module threw whilst being disposed.
    */
   public removeModule(id: ModuleId): void {
-    if (this.#status !== EngineStatus.Halted)
-      throw new Error(
-        `Error removing module ${id}: Module removal is only allowed when the engine is halted.`
-      );
+    if (this.#status === EngineStatus.Disposed)
+      throw new EngineCoreError({ kind: 'disposedCore', source: 'removeModule' });
+    if (this.#status === EngineStatus.Running)
+      throw new EngineCoreError({ kind: 'runningCore', source: 'removeModule' });
+    if (this.#isTickingModules)
+      throw new EngineCoreError({ kind: 'processingTick', source: 'removeModule' });
     try {
       this.#graph.remove(id)?.dispose();
     } catch (error) {
-      try {
-        this.dispose();
-      } catch (disposeError) {
-        throw new AggregateError([error, disposeError]);
-      }
-      throw new Error(`Error disposing of module ${id}`, { cause: error });
+      throw new EngineCoreError({ kind: 'moduleDisposal', id }, this.#attemptDisposal(), {
+        cause: error,
+      });
     }
   }
 }

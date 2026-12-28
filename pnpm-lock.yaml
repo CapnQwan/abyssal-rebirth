@@ -35,9 +35,6 @@ importers:
 
   packages/core:
     devDependencies:
-      '@abyssal-rebirth/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@cult-frog/math':
         specifier: ^0.1.0
         version: 0.1.0

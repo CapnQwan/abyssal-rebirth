@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { fixedClockFactory } from '../../clocks/fixedClock.js';
-import { EngineCore } from '../../core/core.js';
+import { EngineCore } from '../../core/engineCore.js';
 import { DummyModule } from '../dummyModule.js';
 import { ManualTicker } from '../manualTicker.js';
 

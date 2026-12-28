@@ -1,3 +1,5 @@
+import { ModuleGraphError } from './moduleGraphErrors.js';
+
 import type { EngineModule } from '../modules/module.types.js';
 import type { ModuleId } from '../modules/moduleId/moduleId.types.js';
 
@@ -39,12 +41,11 @@ export class ModuleGraph {
    * with a module whose id id is already in the graph will thrown an error
    *
    * @param module - The {@link EngineModule} to add to the graph
-   * @throws {Error} If a module with the same id already exists.
+   * @throws {ModuleGraphError} If a module with the same id already exists.
    */
   public add(module: EngineModule): void {
     if (this.#modules.some((m) => m.id === module.id))
-      throw new Error(`Module with id ${module.id} already exists.`);
-
+      throw new ModuleGraphError({ kind: 'duplicateModule', id: module.id });
     this.#modules.push(module);
   }
 

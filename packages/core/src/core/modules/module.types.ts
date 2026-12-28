@@ -21,7 +21,7 @@ export interface EngineModule {
    *  }
    * ```
    */
-  id: ModuleId;
+  readonly id: ModuleId;
 
   /**
    * The main entry point for modules.
