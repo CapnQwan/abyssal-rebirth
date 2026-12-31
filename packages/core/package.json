@@ -1,13 +1,17 @@
 {
   "name": "@abyssal-rebirth/core",
   "description": "The core of the engine, where all modules are registered and run.",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-alpha.0",
   "license": "MIT",
   "author": "Quin Partridge",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CapnQwan/abyssal-rebirth.git",
+    "directory": "packages/core"
+  },
   "exports": {
     ".": {
       "@abyssal-rebirth/source": "./src/index.ts",

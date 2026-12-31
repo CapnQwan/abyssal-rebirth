@@ -44,12 +44,6 @@ importers:
 
   packages/shared: {}
 
-  packages/temp:
-    devDependencies:
-      '@abyssal-rebirth/core':
-        specifier: workspace:*
-        version: link:../core
-
 packages:
 
   '@biomejs/biome@2.5.13':
