@@ -1,21 +1,7 @@
-@todo - properly write and structure this, just dumping some bits and pieces for the meantime
-
 # Code Structure
 
 Here you will find specifications on code structure, this covers everything from; Public APIs, 
 Folder and File Structures, Package structure... Anything about the foundations of this repo.
-
-## File Structure
-
-## Folder Structure
-
-## Package Structure
-
-## Internal Testing Utilities
-
-## Internal Only Dependencies
-
-## Public APIs
 
 ## Debugging APIs
 
