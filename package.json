@@ -32,6 +32,7 @@
     "test:coverage": "vitest run --coverage",
     "check": "biome check . --error-on-warnings",
     "check:ci": "biome ci . --error-on-warnings",
+    "check:spelling": "cspell lint --no-progress --dot \"**\"",
     "fix": "biome check . --write",
     "prepare": "husky"
   },
@@ -39,12 +40,16 @@
   "lint-staged": {
     "*.{ts,tsx,js,json,jsonc}": [
       "biome check --write --error-on-warnings --no-errors-on-unmatched"
+    ],
+    "*": [
+      "cspell lint --no-progress --no-must-find-files"
     ]
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.13",
     "@cult-frog/tooling": "^0.1.1",
     "@types/node": "^24.1.0",
+    "cspell": "^10.7.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.5.1",
     "typescript": "^7.0.2",
